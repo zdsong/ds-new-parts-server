@@ -22,7 +22,6 @@ import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssTransferOpenLineVo;
 import jp.nasta.pms.externalwarehouse.biz.mapper.BssInventoryMapper;
 import jp.nasta.pms.externalwarehouse.biz.mapper.BssPalletNumberMapper;
 import jp.nasta.pms.externalwarehouse.biz.mapper.BssTransferOrderMapper;
-import jp.nasta.pms.externalwarehouse.biz.service.IBssInventoryService;
 import jp.nasta.pms.externalwarehouse.biz.service.IBssPalletNumberService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -83,9 +82,6 @@ public class BssPalletNumberServiceImpl implements IBssPalletNumberService {
 
     @Autowired
     private BssTransferOrderMapper bssTransferOrderMapper;
-
-    @Autowired
-    private IBssInventoryService bssInventoryService;
 
     @Autowired
     private IExternalWarehouseCommonService commonService;
@@ -263,8 +259,7 @@ public class BssPalletNumberServiceImpl implements IBssPalletNumberService {
 
     /**
      * パレット番号表を印刷済みにする。
-     * 未印刷の場合は在庫情報詳細と在庫履歴を登録してから印刷フラグを更新する。
-     * 印刷済みの場合は在庫を登録せず、現状のままとする。
+     * 在庫情報詳細と在庫履歴は登録しない。印刷済みの場合は現状のままとする。
      *
      * @param palletNo パレット番号
      * @return 更新件数。存在しない場合は 0
@@ -276,7 +271,6 @@ public class BssPalletNumberServiceImpl implements IBssPalletNumberService {
         if (current == null) {
             return 0;
         }
-        // 印刷済みの再印刷では在庫を重複登録しない
         if (BssPrintedFlgEnum.PRINTED.getCode().equals(current.getPrintedFlg())) {
             return 1;
         }
@@ -289,10 +283,8 @@ public class BssPalletNumberServiceImpl implements IBssPalletNumberService {
         entity.setUpdatePgId(PG_ID_UPDATE);
         int rows = bssPalletNumberMapper.updatePrintedFlg(entity);
         if (rows == 0) {
-            // 同時に印刷済みへ更新された場合は、在庫登録を行わない
             return 1;
         }
-        bssInventoryService.registerInboundFromPallet(current);
         return rows;
     }
 

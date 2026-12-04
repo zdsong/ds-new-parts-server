@@ -103,8 +103,8 @@ public class PalletNumberController extends BaseController {
     }
 
     /**
-     * パレット番号表を印刷済みにする。
-     * 未印刷の場合は在庫情報詳細と在庫履歴を登録する。印刷済みの場合は現状のままとする。
+     * パレット番号表を印刷済みにする。在庫情報詳細と在庫履歴は登録しない。
+     * 印刷済みの場合は現状のままとする。
      */
     @Log(title = "パレット番号表印刷", businessType = BusinessType.UPDATE)
     @PutMapping("/{palletNo}/printed")
@@ -171,9 +171,6 @@ public class PalletNumberController extends BaseController {
         if (StringUtils.isEmpty(bo.getWhCd())) {
             return error(MessageUtils.message("E0003", MessageUtils.message("label.warehouse")));
         }
-        if (StringUtils.isEmpty(bo.getLocCd())) {
-            return error(MessageUtils.message("E0003", MessageUtils.message("label.locationCd")));
-        }
         if (CollectionUtils.isEmpty(bo.getDetails())) {
             return error(MessageUtils.message("E0003", MessageUtils.message("label.loadedItem")));
         }
@@ -194,7 +191,8 @@ public class PalletNumberController extends BaseController {
         // 前後の空白を除去して保存する
         bo.setClassification(bo.getClassification().trim());
         bo.setWhCd(bo.getWhCd().trim());
-        bo.setLocCd(bo.getLocCd().trim());
+        // 画面にロケ番が無い場合は空のまま保存する。倉庫の先頭ロケ番などは補わない
+        bo.setLocCd(StringUtils.isEmpty(bo.getLocCd()) ? StringUtils.EMPTY : bo.getLocCd().trim());
         if (bo.getMemo1() != null) {
             bo.setMemo1(bo.getMemo1().trim());
         }
