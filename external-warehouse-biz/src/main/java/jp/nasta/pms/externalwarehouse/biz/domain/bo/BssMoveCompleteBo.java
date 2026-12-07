@@ -3,7 +3,7 @@ package jp.nasta.pms.externalwarehouse.biz.domain.bo;
 import lombok.Data;
 
 /**
- * 移動完了の登録内容（SP406）
+ * 移動完了の登録内容（SP401）
  */
 @Data
 public class BssMoveCompleteBo {

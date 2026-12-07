@@ -2,12 +2,8 @@ package jp.nasta.pms.externalwarehouse.biz.service.impl;
 
 import jp.nasta.pms.common.biz.domain.entity.BssInventoryDetailEntity;
 import jp.nasta.pms.common.biz.domain.entity.BssInventoryHistoryEntity;
-import jp.nasta.pms.common.biz.domain.entity.BssPalletNumberDetailEntity;
-import jp.nasta.pms.common.biz.domain.entity.BssTransferDetailEntity;
 import jp.nasta.pms.common.biz.domain.entity.BssTransferEntity;
-import jp.nasta.pms.common.biz.domain.entity.MastItemEntity;
 import jp.nasta.pms.common.biz.enums.*;
-import jp.nasta.pms.common.biz.service.IExternalWarehouseCommonService;
 import jp.nasta.pms.common.biz.utils.EntityAuditHelper;
 import jp.nasta.pms.common.core.service.ISysRangedSeqService;
 import jp.nasta.pms.common.exception.ServiceException;
@@ -19,22 +15,12 @@ import jp.nasta.pms.common.utils.uuid.IdUtils;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveCompleteBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveCancelBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveDeleteBo;
-import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveRegisterBo;
-import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveRegisterLineBo;
-import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveSearchBo;
-import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveStockSearchBo;
-import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssPalletNumberBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferCandidateSearchBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferOrderBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferOrderDetailBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferSearchBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssMoveDetailLineVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssMoveDetailVo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssMoveItemVo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssMoveListVo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssMoveRegisterVo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssMoveStockVo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssPalletNumberVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssTransferCandidateVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssTransferDetailVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssTransferItemVo;
@@ -43,7 +29,6 @@ import jp.nasta.pms.externalwarehouse.biz.mapper.BssInventoryMapper;
 import jp.nasta.pms.externalwarehouse.biz.mapper.BssPalletNumberMapper;
 import jp.nasta.pms.externalwarehouse.biz.mapper.BssTransferMapper;
 import jp.nasta.pms.externalwarehouse.biz.mapper.BssTransferOrderMapper;
-import jp.nasta.pms.externalwarehouse.biz.service.IBssPalletNumberService;
 import jp.nasta.pms.externalwarehouse.biz.service.IBssTransferOrderService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -79,24 +64,9 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
     private static final String SEQ_KEY_TRANSFER_REQUEST = "transfer_request";
 
     /**
-     * 移動番号の接頭辞
-     */
-    private static final String MOVE_NO_PREFIX = "M";
-
-    /**
-     * 移動番号の採番キー
-     */
-    private static final String SEQ_KEY_TRANSFER_MOVE = "transfer_move";
-
-    /**
      * 登録プログラムＩＤ：移動依頼（出庫）
      */
     private static final String PG_ID_CREATE = ExternalWarehousePgIdEnum.P401.getCode();
-
-    /**
-     * 登録プログラムＩＤ：移動登録（SP402）
-     */
-    private static final String PG_ID_REGISTER = ExternalWarehousePgIdEnum.P402.getCode();
 
     /**
      * 登録プログラムＩＤ：移動完了取消（P407）
@@ -104,9 +74,9 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
     private static final String PG_ID_CANCEL = ExternalWarehousePgIdEnum.P407.getCode();
 
     /**
-     * 登録プログラムＩＤ：パレット受取（SP406）
+     * 登録プログラムＩＤ：ロケ入庫登録（SP401）
      */
-    private static final String PG_ID_RECEIVE = ExternalWarehousePgIdEnum.SP406.getCode();
+    private static final String PG_ID_RECEIVE = ExternalWarehousePgIdEnum.SP401.getCode();
 
     @Autowired
     private BssTransferOrderMapper bssTransferOrderMapper;
@@ -119,12 +89,6 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
 
     @Autowired
     private BssPalletNumberMapper bssPalletNumberMapper;
-
-    @Autowired
-    private IExternalWarehouseCommonService commonService;
-
-    @Autowired
-    private IBssPalletNumberService bssPalletNumberService;
 
     @Autowired
     private ISysRangedSeqService sysRangedSeqService;
@@ -286,28 +250,6 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
     }
 
     /**
-     * 移動一覧を取得する
-     */
-    @Override
-    public List<BssMoveListVo> selectMoveList(BssMoveSearchBo searchBo) {
-        BssMoveSearchBo condition = searchBo == null ? new BssMoveSearchBo() : searchBo;
-        condition.setStatuses(splitStatusCodes(condition.getStatusCodes()));
-        List<BssMoveListVo> rows = bssTransferMapper.selectMoveList(condition);
-        if (CollectionUtils.isEmpty(rows)) {
-            return List.of();
-        }
-        List<String> transferNos = rows.stream().map(BssMoveListVo::getTransferNo).toList();
-        Map<String, List<BssMoveItemVo>> itemsByTransferNo = new LinkedHashMap<>();
-        for (BssMoveItemVo item : bssTransferMapper.selectMoveItemsByTransferNos(transferNos)) {
-            itemsByTransferNo.computeIfAbsent(item.getTransferNo(), ignored -> new ArrayList<>()).add(item);
-        }
-        for (BssMoveListVo row : rows) {
-            row.setItems(itemsByTransferNo.getOrDefault(row.getTransferNo(), List.of()));
-        }
-        return rows;
-    }
-
-    /**
      * 移動情報詳細を取得する
      */
     @Override
@@ -325,18 +267,7 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
     }
 
     /**
-     * 移動元の在庫明細を取得する
-     */
-    @Override
-    public List<BssMoveStockVo> selectMoveStockList(BssMoveStockSearchBo searchBo) {
-        BssMoveStockSearchBo condition = searchBo == null ? new BssMoveStockSearchBo() : searchBo;
-        // 移動対象は在庫状況が在庫の明細のみ
-        condition.setStatus(BssInventoryStatusEnum.PA.getCode());
-        return bssTransferMapper.selectMoveStockList(condition);
-    }
-
-    /**
-     * パレット番号から移動登録済みの移動情報を取得する（SP406 読取）
+     * パレット番号から移動登録済みの移動情報を取得する（SP401 読取）
      */
     @Override
     public BssMoveDetailVo selectReceiveMove(String palletNo) {
@@ -352,7 +283,7 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
     }
 
     /**
-     * 移動完了を行う（SP406）。
+     * 移動完了を行う（SP401）。
      * 移動先パレットの在庫が移動明細と一致する場合は倉庫・ロケ番だけを更新し、
      * 一致しない場合は移動先の在庫を新規登録して移動元の数量・引当数量を減らす。
      */
@@ -720,436 +651,6 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
     }
 
     /**
-     * 移動登録を行う。
-     * 移動管理（bss_transfer／bss_transfer_detail）を移動登録済（TF_P）で登録し、
-     * 在庫の割り当て数量・在庫履歴・移動依頼明細の移動済数量を更新する。
-     * 在庫のバージョンが画面の読み取り時と異なる場合は全体をロールバックする。
-     */
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public BssMoveRegisterVo registerMove(BssMoveRegisterBo bo) {
-        if (bo == null || CollectionUtils.isEmpty(bo.getLines())) {
-            throw new ServiceException(MessageUtils.message("E0070"));
-        }
-        if (StringUtils.isEmpty(bo.getDestinationWhCd())) {
-            throw new ServiceException(MessageUtils.message("E0023",
-                    MessageUtils.message("label.warehouse")));
-        }
-        if (StringUtils.isEmpty(bo.getDestinationLocCd())) {
-            throw new ServiceException(MessageUtils.message("E0023",
-                    MessageUtils.message("label.locationCd")));
-        }
-        if (StringUtils.isEmpty(StringUtils.trim(bo.getRegistrar()))) {
-            throw new ServiceException(MessageUtils.message("E0003",
-                    MessageUtils.message("label.registrar")));
-        }
-
-        Date now = new Date();
-        String username = SecurityUtils.getLoginUser().getUsername();
-        String registeredAt = DateUtils.parseDateToStr(DateUtils.YYYY_MM_DD_HH_MM_SS, now);
-
-        // 在庫を読み、移動数量が保管数量と残数量の範囲内かを確認する
-        Map<String, BssInventoryDetailEntity> detailById = new LinkedHashMap<>();
-        Map<String, BigDecimal> moveQtyById = new LinkedHashMap<>();
-        Set<String> usedRequestDetails = new HashSet<>();
-        for (BssMoveRegisterLineBo line : bo.getLines()) {
-            String detailId = StringUtils.trimToNull(line.getId());
-            if (detailId == null) {
-                throw new ServiceException(MessageUtils.message("E0016",
-                        MessageUtils.message("label.inventoryInfo")));
-            }
-            if (detailById.containsKey(detailId)) {
-                throw new ServiceException(MessageUtils.message("E0012",
-                        MessageUtils.message("label.itemLine")));
-            }
-            BssInventoryDetailEntity detail = bssInventoryMapper.selectDetailById(detailId);
-            if (detail == null || !BssInventoryStatusEnum.PA.getCode().equals(detail.getStatus())) {
-                throw new ServiceException(MessageUtils.message("E0016",
-                        MessageUtils.message("label.inventoryInfo")));
-            }
-            BigDecimal moveQty = line.getMoveQty();
-            if (moveQty == null || moveQty.compareTo(BigDecimal.ZERO) <= 0) {
-                throw new ServiceException(MessageUtils.message("E0069",
-                        MessageUtils.message("label.moveQty")));
-            }
-            BigDecimal stockQty = detail.getQty() == null ? BigDecimal.ZERO : detail.getQty();
-            if (moveQty.compareTo(stockQty) > 0) {
-                throw new ServiceException(MessageUtils.message("E0071"));
-            }
-            BigDecimal allocationQty = detail.getAllocationQty() == null
-                    ? BigDecimal.ZERO : detail.getAllocationQty();
-            if (moveQty.compareTo(stockQty.subtract(allocationQty)) > 0) {
-                throw new ServiceException(MessageUtils.message("E0072"));
-            }
-
-            // 移動依頼がある明細は、依頼の残数量を超えないことを確認する
-            String requestNo = StringUtils.trimToNull(line.getRequestNo());
-            if (requestNo != null) {
-                if (line.getRequestDetailNo() == null) {
-                    throw new ServiceException(MessageUtils.message("E0029",
-                            MessageUtils.message("label.transferRequestNo")));
-                }
-                String requestKey = requestNo + ":" + line.getRequestDetailNo();
-                if (usedRequestDetails.contains(requestKey)) {
-                    throw new ServiceException(MessageUtils.message("E0012",
-                            MessageUtils.message("label.itemLine")));
-                }
-                BssTransferOrderDetailBo requestDetail = bssTransferMapper
-                        .selectRequestDetailForMove(requestNo, line.getRequestDetailNo());
-                if (requestDetail == null) {
-                    throw new ServiceException(MessageUtils.message("E0016",
-                            MessageUtils.message("label.transferRequest")));
-                }
-                BigDecimal requestQty = requestDetail.getUsedQty() == null
-                        ? BigDecimal.ZERO : requestDetail.getUsedQty();
-                BigDecimal movedQty = requestDetail.getMovedQty() == null
-                        ? BigDecimal.ZERO : requestDetail.getMovedQty();
-                if (moveQty.compareTo(requestQty.subtract(movedQty)) > 0) {
-                    throw new ServiceException(MessageUtils.message("E0072"));
-                }
-                usedRequestDetails.add(requestKey);
-            }
-
-            detailById.put(detailId, detail);
-            moveQtyById.put(detailId, moveQty);
-        }
-
-        // 依存がなく、パレットの全品目を全量移動する場合はパレット番号を発番しない
-        boolean wholePallet = !bo.isDependent() && isWholePalletMove(bo, detailById, moveQtyById);
-        String palletNo;
-        String classification;
-        if (wholePallet) {
-            palletNo = detailById.values().iterator().next().getPalletNo();
-            classification = resolveClassification(bo, detailById);
-        } else {
-            classification = resolveClassification(bo, detailById);
-            String sourcePalletNo = StringUtils.trimToNull(bo.getPalletNo());
-            if (sourcePalletNo == null) {
-                sourcePalletNo = detailById.values().iterator().next().getPalletNo();
-            }
-            palletNo = commonService.generatePalletNo(classification);
-            // 発番したパレットはパレット情報（ヘッダ・積載明細）にも登録する
-            insertMovePallet(palletNo, classification, sourcePalletNo, bo, detailById, moveQtyById);
-        }
-
-        // 移動管理（ヘッダ）を登録する
-        String transferNo = generateTransferNo();
-        BssTransferEntity transfer = new BssTransferEntity();
-        transfer.setId(IdUtils.nextIdStr());
-        transfer.setTransferNo(transferNo);
-        transfer.setStatus(BssTransferStatusEnum.TF_P.getCode());
-        transfer.setTransferFmWhCd(detailById.values().iterator().next().getWhCd());
-        transfer.setTransferToWhCd(bo.getDestinationWhCd());
-        transfer.setTransferToLocCd(bo.getDestinationLocCd());
-        transfer.setTransferRegisteredBy(bo.getRegistrar().trim());
-        transfer.setTransferRegisteredAt(registeredAt);
-        transfer.setMemo(StringUtils.trimToNull(bo.getRemark()));
-        transfer.setDeleteFlg("0");
-        transfer.setVersion(1);
-        EntityAuditHelper.fillForInsert(transfer, now, username, PG_ID_REGISTER);
-        bssTransferMapper.insertTransfer(transfer);
-
-        // 移動管理（明細）を登録する
-        List<BssTransferDetailEntity> transferDetails = new ArrayList<>();
-        int detailNo = 0;
-        for (BssMoveRegisterLineBo line : bo.getLines()) {
-            String detailId = line.getId().trim();
-            BssInventoryDetailEntity detail = detailById.get(detailId);
-            BssTransferDetailEntity transferDetail = new BssTransferDetailEntity();
-            transferDetail.setId(IdUtils.nextIdStr());
-            transferDetail.setTransferNo(transferNo);
-            transferDetail.setDetailNo(++detailNo);
-            transferDetail.setTransferRequestNo(StringUtils.trimToNull(line.getRequestNo()));
-            transferDetail.setTransferRequestDetailNo(line.getRequestDetailNo());
-            transferDetail.setInventoryDetailId(detailId);
-            transferDetail.setItemCode(detail.getItemCode());
-            transferDetail.setItemName(detail.getItemName());
-            transferDetail.setClassification(classification);
-            transferDetail.setStorageQty(detail.getQty());
-            transferDetail.setMoveQty(moveQtyById.get(detailId));
-            transferDetail.setLostDamagedQty(BigDecimal.ZERO);
-            transferDetail.setDisposalQty(BigDecimal.ZERO);
-            transferDetail.setSourcePalletNo(detail.getPalletNo());
-            transferDetail.setDestPalletNo(palletNo);
-            transferDetail.setPalletIssueFlg(wholePallet ? "0" : "1");
-            transferDetail.setStatus(BssTransferStatusEnum.TF_P.getCode());
-            transferDetail.setDeleteFlg("0");
-            transferDetail.setVersion(1);
-            EntityAuditHelper.fillForInsert(transferDetail, now, username, PG_ID_REGISTER);
-            transferDetails.add(transferDetail);
-        }
-        bssTransferMapper.insertTransferDetails(transferDetails);
-
-        // 在庫の割り当て数量を更新し、在庫履歴を登録する。
-        // バージョン不一致の場合は更新件数が 0 になり、トランザクション全体がロールバックされる
-        Map<String, MastItemEntity> itemMap = loadItemMap(transferDetails.stream()
-                .map(BssTransferDetailEntity::getItemCode)
-                .toList());
-        // 依頼日時・依頼者は移動依頼から取得する
-        Map<String, BssTransferDetailVo> requestInfoByNo = new HashMap<>();
-        for (BssMoveRegisterLineBo line : bo.getLines()) {
-            String requestNo = StringUtils.trimToNull(line.getRequestNo());
-            if (requestNo == null || requestInfoByNo.containsKey(requestNo)) {
-                continue;
-            }
-            BssTransferDetailVo requestInfo = bssTransferOrderMapper
-                    .selectTransferDetailByRequestNo(requestNo);
-            if (requestInfo != null) {
-                requestInfoByNo.put(requestNo, requestInfo);
-            }
-        }
-        // 移動元パレットの積載明細（保管区分を在庫履歴へ引き継ぐ）
-        Set<String> sourcePalletNos = new HashSet<>();
-        for (BssInventoryDetailEntity detail : detailById.values()) {
-            if (StringUtils.isNotEmpty(detail.getPalletNo())) {
-                sourcePalletNos.add(detail.getPalletNo());
-            }
-        }
-        Map<String, BssPalletNumberDetailEntity> sourceDetailByPalletItem = new HashMap<>();
-        if (!sourcePalletNos.isEmpty()) {
-            for (BssPalletNumberDetailEntity sourceDetail : bssPalletNumberMapper
-                    .selectDetailsByPalletNos(new ArrayList<>(sourcePalletNos))) {
-                sourceDetailByPalletItem.put(
-                        sourceDetail.getPalletNo() + "\u0000" + sourceDetail.getItemCode(), sourceDetail);
-            }
-        }
-        for (BssMoveRegisterLineBo line : bo.getLines()) {
-            String detailId = line.getId().trim();
-            BssInventoryDetailEntity detail = detailById.get(detailId);
-            detail.setLastStatus(BssInventoryLastStatusEnum.TF_OUTED.getCode());
-            int rows = bssInventoryMapper.updateAllocationQty(
-                    detailId, moveQtyById.get(detailId), line.getVersion(), username, PG_ID_REGISTER,
-                    BssInventoryLastStatusEnum.TF_OUTED.getCode());
-            if (rows == 0) {
-                throw new ServiceException(MessageUtils.message("E0007"));
-            }
-            String requestNo = StringUtils.trimToNull(line.getRequestNo());
-            BssPalletNumberDetailEntity sourceDetail = sourceDetailByPalletItem.get(
-                    detail.getPalletNo() + "\u0000" + detail.getItemCode());
-            insertMoveHistory(detail, itemMap.get(detail.getItemCode()), palletNo, transferNo,
-                    requestNo, moveQtyById.get(detailId),
-                    sourceDetail == null ? null : sourceDetail.getStorageType(),
-                    requestNo == null ? null : requestInfoByNo.get(requestNo),
-                    registeredAt, now, username);
-        }
-
-        // 移動依頼の移動済数量を加算し、全明細が移動済みになったら依頼を移動登録完了にする
-        Set<String> requestNos = new HashSet<>();
-        for (BssMoveRegisterLineBo line : bo.getLines()) {
-            String requestNo = StringUtils.trimToNull(line.getRequestNo());
-            if (requestNo == null) {
-                continue;
-            }
-            bssTransferMapper.addRequestDetailMovedQty(requestNo, line.getRequestDetailNo(),
-                    moveQtyById.get(line.getId().trim()), BssTransferStatusEnum.TF_P.getCode(),
-                    username, PG_ID_REGISTER);
-            requestNos.add(requestNo);
-        }
-        for (String requestNo : requestNos) {
-            bssTransferMapper.updateRequestStatusWhenCompleted(requestNo,
-                    BssTransferStatusEnum.TF_P.getCode(), username, PG_ID_REGISTER);
-        }
-
-        BssMoveRegisterVo result = new BssMoveRegisterVo();
-        result.setTransferNo(transferNo);
-        result.setPalletNo(palletNo);
-        result.setMode(wholePallet ? "whole" : "issue");
-        return result;
-    }
-
-    /**
-     * 発番したパレットをパレット情報（ヘッダ・積載明細）へ登録する。
-     * 移動先の倉庫・ロケ番を保管場所とし、明細は移動数量で登録する。
-     * 保管期間・入庫日・備考などのパレット情報は移動元パレットから引き継ぐ。
-     */
-    private void insertMovePallet(String palletNo, String classification, String sourcePalletNo,
-                                  BssMoveRegisterBo bo,
-                                  Map<String, BssInventoryDetailEntity> detailById,
-                                  Map<String, BigDecimal> moveQtyById) {
-        // 移動元パレットのヘッダ・積載明細を取得する
-        BssPalletNumberVo sourcePallet = StringUtils.isEmpty(sourcePalletNo)
-                ? null : bssPalletNumberMapper.selectByPalletNo(sourcePalletNo);
-        Map<String, BssPalletNumberDetailEntity> sourceDetailByItem = new HashMap<>();
-        if (StringUtils.isNotEmpty(sourcePalletNo)) {
-            for (BssPalletNumberDetailEntity sourceDetail : bssPalletNumberMapper
-                    .selectDetailsByPalletNos(List.of(sourcePalletNo))) {
-                sourceDetailByItem.put(sourceDetail.getItemCode(), sourceDetail);
-            }
-        }
-
-        BssPalletNumberBo pallet = new BssPalletNumberBo();
-        pallet.setPalletNo(palletNo);
-        pallet.setClassification(classification == null ? StringUtils.EMPTY : classification);
-        pallet.setWhCd(bo.getDestinationWhCd());
-        pallet.setLocCd(bo.getDestinationLocCd());
-        pallet.setZoneCd(StringUtils.trimToNull(bssInventoryMapper.selectZoneCd(
-                bo.getDestinationWhCd(), bo.getDestinationLocCd())));
-        if (sourcePallet == null) {
-            pallet.setStoragePeriod(StringUtils.EMPTY);
-            pallet.setMemo1(StringUtils.EMPTY);
-            pallet.setMemo2(StringUtils.EMPTY);
-        } else {
-            pallet.setStoragePeriod(sourcePallet.getStoragePeriod());
-            pallet.setInboundDate(sourcePallet.getInboundDate());
-            pallet.setMemo1(sourcePallet.getMemo1());
-            pallet.setMemo2(sourcePallet.getMemo2());
-        }
-
-        List<BssPalletNumberDetailEntity> details = new ArrayList<>();
-        for (BssMoveRegisterLineBo line : bo.getLines()) {
-            String detailId = line.getId().trim();
-            BssInventoryDetailEntity detail = detailById.get(detailId);
-            BssPalletNumberDetailEntity palletDetail = new BssPalletNumberDetailEntity();
-            palletDetail.setItemCode(detail.getItemCode());
-            palletDetail.setItemName(detail.getItemName());
-            palletDetail.setStorageQty(moveQtyById.get(detailId));
-            // 品目単位の保管情報は移動元パレットの積載明細から引き継ぐ
-            BssPalletNumberDetailEntity sourceDetail = sourceDetailByItem.get(detail.getItemCode());
-            if (sourceDetail != null) {
-                palletDetail.setProductGroup(sourceDetail.getProductGroup());
-                palletDetail.setArrangementNo(sourceDetail.getArrangementNo());
-                palletDetail.setStorageCapacity(sourceDetail.getStorageCapacity());
-                palletDetail.setStorageType(sourceDetail.getStorageType());
-                palletDetail.setUsableFlag(sourceDetail.getUsableFlag());
-                palletDetail.setRemarks(sourceDetail.getRemarks());
-            }
-            details.add(palletDetail);
-        }
-        pallet.setDetails(details);
-        // 移動登録で発番したパレットは印刷済みとする
-        pallet.setPrintedFlg(BssPrintedFlgEnum.PRINTED.getCode());
-        bssPalletNumberService.insertPallet(pallet);
-    }
-
-    /**
-     * パレットの全品目を、移動可能数量（在庫数量－割り当て数量）と同じ数量で移動するか判定する
-     */
-    private boolean isWholePalletMove(BssMoveRegisterBo bo,
-                                      Map<String, BssInventoryDetailEntity> detailById,
-                                      Map<String, BigDecimal> moveQtyById) {
-        Set<String> palletNos = new HashSet<>();
-        for (BssInventoryDetailEntity detail : detailById.values()) {
-            String palletNo = StringUtils.trimToNull(detail.getPalletNo());
-            if (palletNo != null) {
-                palletNos.add(palletNo);
-            }
-        }
-        if (palletNos.size() != 1) {
-            return false;
-        }
-        String palletNo = palletNos.iterator().next();
-        if (StringUtils.isNotEmpty(bo.getPalletNo()) && !palletNo.equals(bo.getPalletNo().trim())) {
-            return false;
-        }
-        List<BssInventoryDetailEntity> palletDetails = bssInventoryMapper.selectPaDetailsByPalletNo(palletNo,
-                BssInventoryStatusEnum.PA.getCode());
-        if (CollectionUtils.isEmpty(palletDetails)) {
-            return false;
-        }
-        Set<String> movedDetailIds = new HashSet<>();
-        for (BssInventoryDetailEntity palletDetail : palletDetails) {
-            BigDecimal qty = palletDetail.getQty() == null ? BigDecimal.ZERO : palletDetail.getQty();
-            BigDecimal allocationQty = palletDetail.getAllocationQty() == null
-                    ? BigDecimal.ZERO : palletDetail.getAllocationQty();
-            BigDecimal availableQty = qty.subtract(allocationQty);
-            BigDecimal moveQty = moveQtyById.get(palletDetail.getId());
-            if (availableQty.compareTo(BigDecimal.ZERO) <= 0) {
-                // 既に全量割り当て済みの品目は今回の移動対象外とする
-                if (moveQty != null) {
-                    return false;
-                }
-                continue;
-            }
-            // 移動可能数量が残っている品目はすべて、移動可能数量と同数で移動する必要がある
-            if (moveQty == null || moveQty.compareTo(availableQty) != 0) {
-                return false;
-            }
-            movedDetailIds.add(palletDetail.getId());
-        }
-        return movedDetailIds.size() == detailById.size();
-    }
-
-    /**
-     * 新しいパレット番号の品目区分を決める
-     */
-    private String resolveClassification(BssMoveRegisterBo bo,
-                                         Map<String, BssInventoryDetailEntity> detailById) {
-        for (BssMoveRegisterLineBo line : bo.getLines()) {
-            String classification = StringUtils.trimToNull(line.getCategory());
-            if (classification != null) {
-                return classification;
-            }
-        }
-        for (BssInventoryDetailEntity detail : detailById.values()) {
-            String classification = StringUtils.trimToNull(detail.getClassification());
-            if (classification != null) {
-                return classification;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * 品目コードから品目マスタを引けるようにする
-     */
-    private Map<String, MastItemEntity> loadItemMap(List<String> itemCodes) {
-        List<String> codes = itemCodes.stream()
-                .filter(StringUtils::isNotEmpty)
-                .distinct()
-                .collect(Collectors.toList());
-        if (codes.isEmpty()) {
-            return new HashMap<>();
-        }
-        Map<String, MastItemEntity> itemMap = new HashMap<>();
-        for (MastItemEntity item : bssInventoryMapper.selectItemsByCodes(codes)) {
-            if (item != null && StringUtils.isNotEmpty(item.getItemCode())) {
-                itemMap.putIfAbsent(item.getItemCode(), item);
-            }
-        }
-        return itemMap;
-    }
-
-    /**
-     * 移動予定の在庫履歴を登録する
-     */
-    private void insertMoveHistory(BssInventoryDetailEntity detail, MastItemEntity item, String palletNo,
-                                   String transferNo, String requestNo, BigDecimal moveQty,
-                                   String storageType, BssTransferDetailVo requestInfo,
-                                   String registeredAt, Date now, String username) {
-        String zoneCd = StringUtils.trimToNull(bssInventoryMapper.selectZoneCd(
-                detail.getWhCd(), detail.getLocCd()));
-        BssInventoryHistoryEntity history = new BssInventoryHistoryEntity();
-        history.setId(IdUtils.nextIdStr());
-        history.setWhCd(detail.getWhCd());
-        // 保管エリアは必須のため、未設定は空文字で登録する
-        history.setZoneCd(zoneCd == null ? StringUtils.EMPTY : zoneCd);
-        history.setLocCd(detail.getLocCd());
-        history.setItemCode(detail.getItemCode());
-        history.setItemName(detail.getItemName());
-        history.setUom(item == null ? null : StringUtils.substring(
-                StringUtils.trimToNull(item.getPrztic()), 0, 10));
-        history.setPalletNo(palletNo);
-        history.setStatus(BssInventoryHistStatusEnum.TF_P.getCode());
-        // 保管区分は移動元パレットの積載明細から引き継ぐ
-        history.setStorageType(StringUtils.trimToNull(storageType));
-        history.setStorageQty(moveQty);
-        history.setUsedQty(moveQty);
-        history.setLostDamagedQty(BigDecimal.ZERO);
-        // 移動登録日時は移動日時へ記録する
-        history.setTransferDatetime(registeredAt);
-        history.setTransferNo(transferNo);
-        history.setTransferRequestNo(requestNo);
-        // 依頼日時・依頼者は移動依頼がある場合のみ設定する
-        if (requestInfo != null) {
-            history.setRequestDatetime(requestInfo.getRequestDate());
-            history.setRequester(requestInfo.getRequester());
-        }
-        history.setVersion(1);
-        EntityAuditHelper.fillForInsert(history, now, username, PG_ID_REGISTER);
-        bssInventoryMapper.insertHistory(history);
-    }
-
-    /**
      * 移動依頼番号を採番する（例：O-261123-001）
      */
     private String generateRequestNo() {
@@ -1157,17 +658,6 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
         Integer seq = sysRangedSeqService.increaseSequence(
                 SEQ_KEY_TRANSFER_REQUEST, date, null, null, null, null);
         return REQUEST_NO_PREFIX + "-" + date + "-"
-                + StringUtils.leftPad(String.valueOf(seq), 3, '0');
-    }
-
-    /**
-     * 移動番号を採番する（例：M-261123-001）
-     */
-    private String generateTransferNo() {
-        String date = DateUtils.dateTimeNow(DateUtils.YYYYMMDD).substring(2);
-        Integer seq = sysRangedSeqService.increaseSequence(
-                SEQ_KEY_TRANSFER_MOVE, date, null, null, null, null);
-        return MOVE_NO_PREFIX + "-" + date + "-"
                 + StringUtils.leftPad(String.valueOf(seq), 3, '0');
     }
 

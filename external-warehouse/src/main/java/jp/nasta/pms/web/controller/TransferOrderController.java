@@ -5,9 +5,6 @@ import jp.nasta.pms.common.core.domain.AjaxResult;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveCancelBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveCompleteBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveDeleteBo;
-import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveRegisterBo;
-import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveSearchBo;
-import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveStockSearchBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferCandidateSearchBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferOrderBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferSearchBo;
@@ -87,28 +84,6 @@ public class TransferOrderController extends BaseController {
     }
 
     /**
-     * 移動登録を行う（SP402）
-     *
-     * @param bo 移動登録の内容
-     * @return 移動依頼番号と移動後のパレット番号
-     */
-    @PostMapping("/register")
-    public AjaxResult register(@RequestBody BssMoveRegisterBo bo) {
-        return success(bssTransferOrderService.registerMove(bo));
-    }
-
-    /**
-     * 移動一覧を取得する
-     *
-     * @param searchBo 検索条件
-     * @return 移動一覧
-     */
-    @GetMapping("/moves")
-    public AjaxResult moves(BssMoveSearchBo searchBo) {
-        return success(bssTransferOrderService.selectMoveList(searchBo));
-    }
-
-    /**
      * 移動情報詳細を取得する
      *
      * @param transferNo 移動番号
@@ -120,18 +95,7 @@ public class TransferOrderController extends BaseController {
     }
 
     /**
-     * 移動元の在庫明細を取得する
-     *
-     * @param searchBo 検索条件
-     * @return 在庫明細
-     */
-    @GetMapping("/stock")
-    public AjaxResult stock(BssMoveStockSearchBo searchBo) {
-        return success(bssTransferOrderService.selectMoveStockList(searchBo));
-    }
-
-    /**
-     * 移動先パレットの移動情報を取得する（SP406 読取）
+     * 移動先パレットの移動情報を取得する（SP401 読取）
      *
      * @param palletNo パレット番号
      * @return 移動情報
@@ -142,7 +106,7 @@ public class TransferOrderController extends BaseController {
     }
 
     /**
-     * 移動完了を登録する（SP406）
+     * 移動完了を登録する（SP401）
      *
      * @param bo 移動完了の内容
      * @return 処理結果

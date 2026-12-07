@@ -10,7 +10,6 @@ import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryListVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryLocationFlatVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryLocationVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryPalletVo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssPalletScanLineVo;
 import org.apache.ibatis.annotations.Param;
 
 import java.math.BigDecimal;
@@ -227,14 +226,6 @@ public interface BssInventoryMapper {
      */
     int deleteCompletedHistoryByTransferNo(@Param("transferNo") String transferNo,
                                            @Param("status") String status);
-
-    /**
-     * パレット番号の在庫明細を取得する
-     *
-     * @param palletNo パレット番号
-     * @return 在庫明細
-     */
-    List<BssPalletScanLineVo> selectScanLinesByPalletNo(@Param("palletNo") String palletNo);
 
     /**
      * 在庫一覧を倉庫・ロケ・品目で集約して取得する

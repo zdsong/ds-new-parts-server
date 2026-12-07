@@ -344,28 +344,6 @@
           and to_char(create_time, 'YYYY/MM/DD HH24:MI:SS') = #{completedAt}
     </delete>
 
-    <!-- パレット番号の在庫明細を取得する -->
-    <select id="selectScanLinesByPalletNo"
-            resultType="jp.nasta.pms.externalwarehouse.biz.domain.vo.BssPalletScanLineVo">
-        select
-            d.id as id,
-            d.item_code as itemCode,
-            d.item_name as itemName,
-            d.classification as category,
-            d.qty as storageQty,
-            d.allocation_qty as allocationQty,
-            d.pallet_no as palletNo,
-            d.status as status,
-            d.version as version,
-            concat(coalesce(nullif(mw.wh_nm, ''), d.wh_cd), '/', d.loc_cd) as storagePlace
-        from bss_inventory_detail d
-        left join mast_warehouse mw
-            on mw.wh_cd = d.wh_cd
-        where d.delete_flg = '0'
-          and d.pallet_no = #{palletNo}
-        order by d.item_code
-    </select>
-
     <!-- 最終更新者。ユーザー名があれば表示名を使う -->
     <sql id="latestUpdater">
         (

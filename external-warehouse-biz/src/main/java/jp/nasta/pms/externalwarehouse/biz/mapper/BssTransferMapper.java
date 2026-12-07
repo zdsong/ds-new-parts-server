@@ -2,14 +2,9 @@ package jp.nasta.pms.externalwarehouse.biz.mapper;
 
 import jp.nasta.pms.common.biz.domain.entity.BssTransferDetailEntity;
 import jp.nasta.pms.common.biz.domain.entity.BssTransferEntity;
-import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveSearchBo;
-import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveStockSearchBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferOrderDetailBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssMoveDetailLineVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssMoveDetailVo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssMoveItemVo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssMoveListVo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssMoveStockVo;
 import org.apache.ibatis.annotations.Param;
 
 import java.math.BigDecimal;
@@ -37,22 +32,6 @@ public interface BssTransferMapper {
      * @return 登録件数
      */
     int insertTransferDetails(@Param("list") List<BssTransferDetailEntity> details);
-
-    /**
-     * 移動一覧を取得する
-     *
-     * @param searchBo 検索条件
-     * @return 移動一覧
-     */
-    List<BssMoveListVo> selectMoveList(BssMoveSearchBo searchBo);
-
-    /**
-     * 移動番号の品目を取得する
-     *
-     * @param transferNos 移動番号
-     * @return 品目
-     */
-    List<BssMoveItemVo> selectMoveItemsByTransferNos(@Param("transferNos") List<String> transferNos);
 
     /**
      * 移動番号のヘッダを取得する
@@ -200,14 +179,6 @@ public interface BssTransferMapper {
                             @Param("status") String status,
                             @Param("updateBy") String updateBy,
                             @Param("updatePgId") String updatePgId);
-
-    /**
-     * 移動元の在庫明細を取得する
-     *
-     * @param searchBo 検索条件
-     * @return 在庫明細
-     */
-    List<BssMoveStockVo> selectMoveStockList(BssMoveStockSearchBo searchBo);
 
     /**
      * 移動登録の対象になる移動依頼明細を取得する
