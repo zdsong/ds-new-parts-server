@@ -47,8 +47,8 @@ public class BssUserCertificationServiceImpl implements IBssUserCertificationSer
     @Override
     public BssUserCertificationEntity getAuthCodeByUserId(String userId) {
         BssUserCertificationEntity bssUserCertificationEntityQuery = new BssUserCertificationEntity();
-        bssUserCertificationEntityQuery.setFarmerId(userId);
-        bssUserCertificationEntityQuery.setDiscontinuedFlg(DelFlgEnum.OFF.getCode());
+        bssUserCertificationEntityQuery.setUserName(userId);
+        bssUserCertificationEntityQuery.setDeleteFlg(DelFlgEnum.OFF.getCode());
 
         List<BssUserCertificationEntity> bssUserCertificationList = bssUserCertificationBaseService.selectList(bssUserCertificationEntityQuery);
 
@@ -91,7 +91,7 @@ public class BssUserCertificationServiceImpl implements IBssUserCertificationSer
         // 前回送信は廃止する
         BssUserCertificationEntity bssUserCertificationEntityDelete = new BssUserCertificationEntity();
         bssUserCertificationEntityDelete.setUpdatePgId(params.getPgId());
-        bssUserCertificationEntityDelete.setFarmerId(params.getUserId());
+        bssUserCertificationEntityDelete.setUserName(params.getUserId());
         bssUserCertificationBaseService.deleteLogicByFarmId(bssUserCertificationEntityDelete);
 
         BssUserCertificationEntity bssUserCertificationEntity = new BssUserCertificationEntity();
@@ -99,11 +99,11 @@ public class BssUserCertificationServiceImpl implements IBssUserCertificationSer
         bssUserCertificationEntity.setType(params.getType().getCode());
         bssUserCertificationEntity.setCertificationFlg(BssUserCertificationFlag.MAIL.getCode());
         bssUserCertificationEntity.setMailAddress(params.getMailAddress());
-        bssUserCertificationEntity.setFarmerId(params.getUserId());
+        bssUserCertificationEntity.setUserName(params.getUserId());
         bssUserCertificationEntity.setCreatePgId(params.getPgId());
         bssUserCertificationEntity.setVersion(1);
         bssUserCertificationEntity.setCertificationCode(authCode);
-        bssUserCertificationEntity.setDiscontinuedFlg(DelFlgEnum.OFF.getCode());
+        bssUserCertificationEntity.setDeleteFlg(DelFlgEnum.OFF.getCode());
 
         // 分間有効
         int minutes = ConvertUtils.toInt(sysConfigService.selectConfigByKey(ExternalWarehouseConstants.WMS_AUTH_CODE_EXPIRE_MINUTES), 10);

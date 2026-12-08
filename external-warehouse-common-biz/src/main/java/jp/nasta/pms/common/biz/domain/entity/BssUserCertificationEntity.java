@@ -39,9 +39,9 @@ public class BssUserCertificationEntity extends BaseEntity {
     private String phoneNumber;
 
     /**
-     * 農家ID
+     * ユーザ名
      */
-    private String farmerId;
+    private String userName;
 
     /**
      * 種類 0:CRM 1:農家
@@ -64,9 +64,9 @@ public class BssUserCertificationEntity extends BaseEntity {
     private String certificationCode;
 
     /**
-     * 廃止フラグ
+     * 削除フラグ
      */
-    private String discontinuedFlg;
+    private String deleteFlg;
 
     /**
      * リビジョン

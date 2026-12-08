@@ -8,12 +8,12 @@
         <result property="certificationFlg" column="certification_flg"/>
         <result property="mailAddress" column="mail_address"/>
         <result property="phoneNumber" column="phone_number"/>
-        <result property="farmerId" column="farmer_id"/>
+        <result property="userName" column="user_name"/>
         <result property="type" column="type"/>
         <result property="startTime" column="start_time"/>
         <result property="endTime" column="end_time"/>
         <result property="certificationCode" column="certification_code"/>
-        <result property="discontinuedFlg" column="discontinued_flg"/>
+        <result property="deleteFlg" column="delete_flg"/>
         <result property="createTime" column="create_time"/>
         <result property="createBy" column="create_by"/>
         <result property="createPgId" column="create_pg_id"/>
@@ -29,12 +29,12 @@
           certification_flg,
           mail_address,
           phone_number,
-          farmer_id,
+          user_name,
           type,
           start_time,
           end_time,
           certification_code,
-          discontinued_flg,
+          delete_flg,
           create_time,
           create_by,
           create_pg_id,
@@ -59,8 +59,8 @@
             <if test="phoneNumber != null  and phoneNumber != ''">
                 and phone_number = #{phoneNumber}
             </if>
-            <if test="farmerId != null  and farmerId != ''">
-                and farmer_id = #{farmerId}
+            <if test="userName != null  and userName != ''">
+                and user_name = #{userName}
             </if>
             <if test="type != null  and type != ''">
                 and type = #{type}
@@ -74,8 +74,8 @@
             <if test="certificationCode != null  and certificationCode != ''">
                 and certification_code = #{certificationCode}
             </if>
-            <if test="discontinuedFlg != null  and discontinuedFlg != ''">
-                and discontinued_flg = #{discontinuedFlg}
+            <if test="deleteFlg != null  and deleteFlg != ''">
+                and delete_flg = #{deleteFlg}
             </if>
             <if test="createPgId != null  and createPgId != ''">
                 and create_pg_id = #{createPgId}
@@ -111,8 +111,8 @@
             <if test="phoneNumber != null">
                 phone_number,
             </if>
-            <if test="farmerId != null">
-                farmer_id,
+            <if test="userName != null">
+                user_name,
             </if>
             <if test="type != null">
                 type,
@@ -126,8 +126,8 @@
             <if test="certificationCode != null">
                 certification_code,
             </if>
-            <if test="discontinuedFlg != null">
-                discontinued_flg,
+            <if test="deleteFlg != null">
+                delete_flg,
             </if>
             <if test="createTime != null">
                 create_time,
@@ -165,8 +165,8 @@
             <if test="phoneNumber != null">
                 #{phoneNumber},
             </if>
-            <if test="farmerId != null">
-                #{farmerId},
+            <if test="userName != null">
+                #{userName},
             </if>
             <if test="type != null">
                 #{type},
@@ -180,8 +180,8 @@
             <if test="certificationCode != null">
                 #{certificationCode},
             </if>
-            <if test="discontinuedFlg != null">
-                #{discontinuedFlg},
+            <if test="deleteFlg != null">
+                #{deleteFlg},
             </if>
             <if test="createTime != null">
                 #{createTime},
@@ -223,8 +223,8 @@
             <if test="phoneNumber != null">
                 phone_number = #{phoneNumber},
             </if>
-            <if test="farmerId != null">
-                farmer_id = #{farmerId},
+            <if test="userName != null">
+                user_name = #{userName},
             </if>
             <if test="type != null">
                 type = #{type},
@@ -238,8 +238,8 @@
             <if test="certificationCode != null">
                 certification_code = #{certificationCode},
             </if>
-            <if test="discontinuedFlg != null">
-                discontinued_flg = #{discontinuedFlg},
+            <if test="deleteFlg != null">
+                delete_flg = #{deleteFlg},
             </if>
             <if test="createTime != null">
                 create_time = #{createTime},
@@ -284,7 +284,7 @@
         update
             bss_user_certification
         set
-        discontinued_flg = '1',
+        delete_flg = '1',
         version = version + 1,
 
         <if test="updateBy != null">
@@ -298,8 +298,8 @@
         </if>
 
         <where>
-            farmer_id = #{farmerId}
-        and discontinued_flg = '0'
+            user_name = #{userName}
+        and delete_flg = '0'
         </where>
     </update>
 
@@ -308,7 +308,7 @@
         update
         bss_user_certification
         set
-        discontinued_flg = '1',
+        delete_flg = '1',
         version = version + 1,
 
         <if test="updateBy != null">
