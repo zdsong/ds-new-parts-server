@@ -2,11 +2,13 @@ package jp.nasta.pms.web.controller;
 
 import jp.nasta.pms.common.core.controller.BaseController;
 import jp.nasta.pms.common.core.domain.AjaxResult;
+import jp.nasta.pms.common.utils.MessageUtils;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveCancelBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveCompleteBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveDeleteBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferCandidateSearchBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferOrderBo;
+import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferOrderDetailBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferSearchBo;
 import jp.nasta.pms.externalwarehouse.biz.service.IBssTransferOrderService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,6 +60,40 @@ public class TransferOrderController extends BaseController {
     @PostMapping("/request")
     public AjaxResult request(@RequestBody BssTransferOrderBo bo) {
         return success(bssTransferOrderService.insertTransferOrder(bo));
+    }
+
+    /**
+     * 本日の未出庫をロケーション昇順で取得する（SP501）
+     *
+     * @return 出庫明細
+     */
+    @GetMapping("/outbound/today")
+    public AjaxResult outboundToday() {
+        return success(bssTransferOrderService.selectTodayOutboundLines());
+    }
+
+    /**
+     * パレット番号で本日の出庫明細を取得する（SP501）。
+     * 在庫を確認してから、移動依頼の有無を確認する。
+     *
+     * @param palletNo パレット番号
+     * @return 出庫明細
+     */
+    @GetMapping("/outbound/pallet")
+    public AjaxResult outboundByPallet(@RequestParam("palletNo") String palletNo) {
+        return success(bssTransferOrderService.selectTodayOutboundByPallet(palletNo));
+    }
+
+    /**
+     * 出庫を確定する（SP501）。移動依頼を更新し、在庫を減らす
+     *
+     * @param bo 移動依頼番号・明細番号・パレット番号
+     * @return 処理結果
+     */
+    @PostMapping("/outbound")
+    public AjaxResult outbound(@RequestBody BssTransferOrderDetailBo bo) {
+        bssTransferOrderService.confirmOutbound(bo.getTransferRequestNo(), bo.getDetailNo(), bo.getPalletNo());
+        return success(MessageUtils.message("I0001"));
     }
 
     /**

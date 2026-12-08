@@ -250,6 +250,48 @@
           and delete_flg = '0'
     </update>
 
+    <!-- パレットと品目で在庫明細を取得する（出庫） -->
+    <select id="selectDetailByPalletAndItem"
+            resultType="jp.nasta.pms.common.biz.domain.entity.BssInventoryDetailEntity">
+        select
+            id,
+            pallet_no as palletNo,
+            barcode,
+            wh_cd as whCd,
+            loc_cd as locCd,
+            classification,
+            item_code as itemCode,
+            item_name as itemName,
+            qty,
+            allocation_qty as allocationQty,
+            status,
+            last_status as lastStatus,
+            remarks,
+            delete_flg as deleteFlg,
+            version
+        from bss_inventory_detail
+        where pallet_no = #{palletNo}
+          and item_code = #{itemCode}
+          and delete_flg = '0'
+        order by id
+        limit 1
+    </select>
+
+    <!-- 出庫数だけ在庫を減らし、最後在庫状況を移動出庫完了にする -->
+    <update id="decreaseInventoryForOutbound">
+        update bss_inventory_detail
+        set
+            qty = greatest(coalesce(qty, 0) - #{moveQty}, 0),
+            allocation_qty = greatest(coalesce(allocation_qty, 0) - #{moveQty}, 0),
+            last_status = #{lastStatus},
+            update_time = now(),
+            update_by = #{updateBy},
+            update_pg_id = #{updatePgId},
+            version = version + 1
+        where id = #{id}
+          and delete_flg = '0'
+    </update>
+
     <!-- 数量が 0 になった在庫明細を物理削除する -->
     <delete id="deleteInventoryIfEmpty">
         delete from bss_inventory_detail

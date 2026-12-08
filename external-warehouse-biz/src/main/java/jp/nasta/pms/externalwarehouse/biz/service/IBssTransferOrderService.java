@@ -6,6 +6,7 @@ import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssMoveDeleteBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferCandidateSearchBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferOrderBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferSearchBo;
+import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssOutboundLineVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssMoveDetailVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssTransferCandidateVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssTransferDetailVo;
@@ -93,4 +94,29 @@ public interface IBssTransferOrderService {
      * @param bo 移動登録削除の内容
      */
     void deleteMove(BssMoveDeleteBo bo);
+
+    /**
+     * 本日の未出庫をロケーション昇順で取得する（SP501）
+     *
+     * @return 出庫明細
+     */
+    List<BssOutboundLineVo> selectTodayOutboundLines();
+
+    /**
+     * パレット番号で本日の出庫明細を取得する。
+     * 先に在庫の有無を確認し、在庫があるときだけ移動依頼を確認する。
+     *
+     * @param palletNo パレット番号
+     * @return 出庫明細
+     */
+    BssOutboundLineVo selectTodayOutboundByPallet(String palletNo);
+
+    /**
+     * 出庫を確定する。移動依頼明細を移動予定にし、在庫を減らして履歴を残す
+     *
+     * @param requestNo 移動依頼番号
+     * @param detailNo 明細番号
+     * @param palletNo 読み取ったパレット番号
+     */
+    void confirmOutbound(String requestNo, Integer detailNo, String palletNo);
 }

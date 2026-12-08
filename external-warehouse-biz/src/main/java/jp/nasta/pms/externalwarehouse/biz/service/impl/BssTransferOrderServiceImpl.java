@@ -3,6 +3,7 @@ package jp.nasta.pms.externalwarehouse.biz.service.impl;
 import jp.nasta.pms.common.biz.domain.entity.BssInventoryDetailEntity;
 import jp.nasta.pms.common.biz.domain.entity.BssInventoryHistoryEntity;
 import jp.nasta.pms.common.biz.domain.entity.BssTransferEntity;
+import jp.nasta.pms.common.biz.domain.entity.MastItemEntity;
 import jp.nasta.pms.common.biz.enums.*;
 import jp.nasta.pms.common.biz.utils.EntityAuditHelper;
 import jp.nasta.pms.common.core.service.ISysRangedSeqService;
@@ -19,6 +20,7 @@ import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferCandidateSearchBo
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferOrderBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferOrderDetailBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssTransferSearchBo;
+import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssOutboundLineVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssMoveDetailLineVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssMoveDetailVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssTransferCandidateVo;
@@ -77,6 +79,11 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
      * 登録プログラムＩＤ：ロケ入庫登録（SP401）
      */
     private static final String PG_ID_RECEIVE = ExternalWarehousePgIdEnum.SP401.getCode();
+
+    /**
+     * 登録プログラムＩＤ：ロケ出庫登録（SP501）
+     */
+    private static final String PG_ID_OUTBOUND = ExternalWarehousePgIdEnum.SP501.getCode();
 
     @Autowired
     private BssTransferOrderMapper bssTransferOrderMapper;
@@ -648,6 +655,156 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
             }
         }
         return true;
+    }
+
+    /**
+     * 本日の未出庫をロケーション昇順で取得する
+     */
+    @Override
+    public List<BssOutboundLineVo> selectTodayOutboundLines() {
+        String today = DateUtils.dateTimeNow("yyyy-MM-dd");
+        return bssTransferOrderMapper.selectOutboundLines(today, null, null);
+    }
+
+    /**
+     * 読み取ったパレットの出庫明細を返す。在庫が無い場合は移動依頼を見ない
+     */
+    @Override
+    public BssOutboundLineVo selectTodayOutboundByPallet(String palletNo) {
+        String trimmed = StringUtils.trim(palletNo);
+        if (StringUtils.isEmpty(trimmed)) {
+            throw new ServiceException(MessageUtils.message("E0003",
+                    MessageUtils.message("label.palletNo")));
+        }
+        // 在庫（入庫済）が無いパレットは出庫できない
+        List<BssInventoryDetailEntity> stock = bssInventoryMapper.selectPaDetailsByPalletNo(
+                trimmed, BssInventoryStatusEnum.PA.getCode());
+        if (CollectionUtils.isEmpty(stock)) {
+            throw new ServiceException(MessageUtils.message("E0016",
+                    MessageUtils.message("label.inventoryInfo")));
+        }
+        String today = DateUtils.dateTimeNow("yyyy-MM-dd");
+        List<BssOutboundLineVo> lines = bssTransferOrderMapper.selectOutboundLines(today, null, null);
+        if (lines != null) {
+            for (BssOutboundLineVo line : lines) {
+                if (trimmed.equals(StringUtils.trimToEmpty(line.getPalletNo()))) {
+                    return line;
+                }
+            }
+        }
+        throw new ServiceException(MessageUtils.message("E0078"));
+    }
+
+    /**
+     * 出庫を確定する。移動依頼を移動予定にし、在庫数量を減らして履歴を残す
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void confirmOutbound(String requestNo, Integer detailNo, String palletNo) {
+        if (StringUtils.isEmpty(requestNo) || detailNo == null) {
+            throw new ServiceException(MessageUtils.message("E0029",
+                    MessageUtils.message("label.transferRequestNo")));
+        }
+        if (StringUtils.isEmpty(palletNo)) {
+            throw new ServiceException(MessageUtils.message("E0003",
+                    MessageUtils.message("label.palletNo")));
+        }
+
+        String today = DateUtils.dateTimeNow("yyyy-MM-dd");
+        List<BssOutboundLineVo> lines = bssTransferOrderMapper.selectOutboundLines(
+                today, requestNo.trim(), detailNo);
+        if (CollectionUtils.isEmpty(lines)) {
+            throw new ServiceException(MessageUtils.message("E0016",
+                    MessageUtils.message("label.transferRequest")));
+        }
+        BssOutboundLineVo line = lines.get(0);
+        // 画面に出ているパレットと違う番号は出庫しない
+        if (!palletNo.trim().equals(StringUtils.trimToEmpty(line.getPalletNo()))) {
+            throw new ServiceException(MessageUtils.message("E0076"));
+        }
+
+        BigDecimal usedQty = zeroIfNull(line.getUsedQty());
+        BigDecimal lostQty = zeroIfNull(line.getLostQty());
+        BigDecimal disposalQty = zeroIfNull(line.getDisposalQty());
+        BigDecimal shipQty = usedQty.add(lostQty).add(disposalQty);
+        if (shipQty.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ServiceException(MessageUtils.message("E0069",
+                    MessageUtils.message("label.storageQty")));
+        }
+
+        BssInventoryDetailEntity stock = bssInventoryMapper.selectDetailByPalletAndItem(
+                line.getPalletNo(), line.getItemCode());
+        if (stock == null || stock.getQty() == null || stock.getQty().compareTo(shipQty) < 0) {
+            throw new ServiceException(stock == null
+                    ? MessageUtils.message("E0077")
+                    : MessageUtils.message("E0071"));
+        }
+
+        Date now = new Date();
+        String username = SecurityUtils.getLoginUser().getUsername();
+        int updated = bssTransferOrderMapper.markOutboundDetail(
+                requestNo.trim(), detailNo,
+                BssTransferStatusEnum.TF_P.getCode(), BssTransferStatusEnum.TF.getCode(),
+                username, PG_ID_OUTBOUND);
+        if (updated == 0) {
+            throw new ServiceException(MessageUtils.message("E0007"));
+        }
+        // 明細がすべて出庫済みなら、移動依頼自体も移動予定にする
+        bssTransferOrderMapper.markOutboundHeaderIfDone(
+                requestNo.trim(),
+                BssTransferStatusEnum.TF_P.getCode(), BssTransferStatusEnum.TF.getCode(),
+                username, PG_ID_OUTBOUND);
+
+        bssInventoryMapper.decreaseInventoryForOutbound(
+                stock.getId(), shipQty, BssInventoryLastStatusEnum.TF_OUTED.getCode(),
+                username, PG_ID_OUTBOUND);
+        bssInventoryMapper.deleteInventoryIfEmpty(stock.getId());
+        insertOutboundHistory(line, stock, usedQty, lostQty, shipQty, now, username);
+    }
+
+    /**
+     * 出庫の在庫履歴を登録する
+     */
+    private void insertOutboundHistory(BssOutboundLineVo line, BssInventoryDetailEntity stock,
+                                       BigDecimal usedQty, BigDecimal lostQty, BigDecimal shipQty,
+                                       Date now, String username) {
+        String zoneCd = StringUtils.trimToNull(bssInventoryMapper.selectZoneCd(stock.getWhCd(), stock.getLocCd()));
+        String uom = null;
+        if (StringUtils.isNotEmpty(line.getItemCode())) {
+            List<MastItemEntity> items = bssInventoryMapper.selectItemsByCodes(List.of(line.getItemCode()));
+            if (!CollectionUtils.isEmpty(items) && items.get(0) != null) {
+                uom = items.get(0).getPrztic();
+            }
+        }
+        String ioDatetime = DateUtils.parseDateToStr(DateUtils.YYYY_MM_DD_HH_MM_SS, now);
+        BssInventoryHistoryEntity history = new BssInventoryHistoryEntity();
+        history.setId(IdUtils.nextIdStr());
+        history.setWhCd(StringUtils.defaultString(stock.getWhCd()));
+        history.setZoneCd(zoneCd == null ? StringUtils.EMPTY : zoneCd);
+        history.setLocCd(StringUtils.defaultString(stock.getLocCd()));
+        history.setItemCode(line.getItemCode());
+        history.setItemName(line.getItemName());
+        history.setUom(uom);
+        history.setPalletNo(line.getPalletNo());
+        history.setStatus(BssInventoryHistStatusEnum.TF_P.getCode());
+        history.setStorageQty(shipQty);
+        history.setUsedQty(usedQty);
+        history.setLostDamagedQty(lostQty);
+        history.setTransferRequestNo(line.getRequestNo());
+        history.setRequestDatetime(line.getRequestDate());
+        history.setRequester(line.getOperatorName());
+        history.setIoDatetime(ioDatetime);
+        history.setIoOperator(StringUtils.substring(username, 0, 20));
+        history.setVersion(1);
+        EntityAuditHelper.fillForInsert(history, now, username, PG_ID_OUTBOUND);
+        bssInventoryMapper.insertHistory(history);
+    }
+
+    /**
+     * null の数量は 0 として扱う
+     */
+    private BigDecimal zeroIfNull(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     /**

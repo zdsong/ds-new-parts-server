@@ -285,4 +285,30 @@ public interface BssInventoryMapper {
      * @return パレット品目
      */
     List<BssInventoryLocationFlatVo> selectLocationLines(@Param("whCd") String whCd, @Param("locCd") String locCd);
+
+    /**
+     * パレット番号と品目コードの在庫明細を取得する
+     *
+     * @param palletNo パレット番号
+     * @param itemCode 品目コード
+     * @return 在庫明細。無い場合は null
+     */
+    BssInventoryDetailEntity selectDetailByPalletAndItem(@Param("palletNo") String palletNo,
+                                                         @Param("itemCode") String itemCode);
+
+    /**
+     * 出庫数だけ在庫数量を減らし、最後在庫状況を更新する
+     *
+     * @param id 在庫明細ID
+     * @param moveQty 出庫数
+     * @param lastStatus 最後在庫状況
+     * @param updateBy 更新者
+     * @param updatePgId 更新プログラムＩＤ
+     * @return 更新件数
+     */
+    int decreaseInventoryForOutbound(@Param("id") String id,
+                                     @Param("moveQty") BigDecimal moveQty,
+                                     @Param("lastStatus") String lastStatus,
+                                     @Param("updateBy") String updateBy,
+                                     @Param("updatePgId") String updatePgId);
 }

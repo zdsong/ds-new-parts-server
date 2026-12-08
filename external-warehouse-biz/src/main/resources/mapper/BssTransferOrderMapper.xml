@@ -386,4 +386,92 @@
         </if>
     </update>
 
+    <!-- 本日の未出庫。移動希望日が無ければ移動依頼日で本日を判定する -->
+    <select id="selectOutboundLines"
+            resultType="jp.nasta.pms.externalwarehouse.biz.domain.vo.BssOutboundLineVo">
+        select
+            o.transfer_request_no as requestNo,
+            d.detail_no as detailNo,
+            coalesce(nullif(inv.loc_cd, ''), nullif(p.loc_cd, ''), '') as location,
+            d.pallet_no as palletNo,
+            d.item_code as itemCode,
+            d.item_name as itemName,
+            coalesce(nullif(cl.dict_label, ''), inv.classification, p.classification, '') as categoryLabel,
+            d.used_qty as quantity,
+            d.used_qty as usedQty,
+            d.lost_damaged_qty as lostQty,
+            d.disposal_qty as disposalQty,
+            o.requester_name as operatorName,
+            p.first_of_season_flg as firstOfSeasonFlg,
+            p.sys_memo as systemRemark,
+            coalesce(nullif(tw.wh_nm, ''), o.transfer_to_wh_cd) as warehouseName,
+            p.memo1 as memo1,
+            p.memo2 as memo2,
+            inv.wh_cd as sourceWhCd,
+            nullif(o.transfer_date, '') as requestDate
+        from bss_transfer_order o
+        inner join bss_transfer_order_detail d
+            on d.transfer_request_no = o.transfer_request_no
+           and d.delete_flg = '0'
+        left join bss_gr_pallet p
+            on p.pallet_no = d.pallet_no
+        left join bss_inventory_detail inv
+            on inv.pallet_no = d.pallet_no
+           and inv.item_code = d.item_code
+           and inv.delete_flg = '0'
+        left join mast_warehouse tw
+            on tw.wh_cd = o.transfer_to_wh_cd
+        left join sys_dict_data cl
+            on cl.dict_type = 'bss_classification'
+           and cl.dict_value = coalesce(inv.classification, p.classification)
+        where o.delete_flg = '0'
+          and o.status = 'TF'
+          and d.status = 'TF'
+          and replace(coalesce(nullif(o.transfer_ship_date, ''), o.transfer_date, ''), '/', '-') = #{today}
+        <if test="requestNo != null and requestNo != ''">
+            and o.transfer_request_no = #{requestNo}
+        </if>
+        <if test="detailNo != null">
+            and d.detail_no = #{detailNo}
+        </if>
+        order by location, d.pallet_no, d.detail_no
+    </select>
+
+    <!-- 出庫した明細を移動予定にし、移動済数量へ使用数を写す -->
+    <update id="markOutboundDetail">
+        update bss_transfer_order_detail
+        set
+            status = #{status},
+            moved_qty = coalesce(used_qty, 0),
+            update_time = now(),
+            update_by = #{updateBy},
+            update_pg_id = #{updatePgId},
+            version = version + 1
+        where transfer_request_no = #{requestNo}
+          and detail_no = #{detailNo}
+          and delete_flg = '0'
+          and status = #{fromStatus}
+    </update>
+
+    <!-- 未出庫明細が残っていなければ、移動依頼を移動予定にする -->
+    <update id="markOutboundHeaderIfDone">
+        update bss_transfer_order
+        set
+            status = #{status},
+            update_time = now(),
+            update_by = #{updateBy},
+            update_pg_id = #{updatePgId},
+            version = version + 1
+        where transfer_request_no = #{requestNo}
+          and delete_flg = '0'
+          and status = #{openStatus}
+          and not exists (
+              select 1
+              from bss_transfer_order_detail d
+              where d.transfer_request_no = #{requestNo}
+                and d.delete_flg = '0'
+                and d.status = #{openStatus}
+          )
+    </update>
+
 </mapper>
