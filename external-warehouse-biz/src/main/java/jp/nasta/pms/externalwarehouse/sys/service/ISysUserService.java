@@ -164,6 +164,14 @@ public interface ISysUserService {
     public int resetPwd(SysUser user);
 
     /**
+     * 設定のデフォルトパスワードでリセットする
+     *
+     * @param user ユーザー情報
+     * @return 結果
+     */
+    int resetDefaultPwd(SysUser user);
+
+    /**
      * ユーザーのパスワードをリセットする
      *
      * @param userName ユーザー名

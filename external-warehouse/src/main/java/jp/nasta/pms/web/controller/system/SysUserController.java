@@ -194,6 +194,20 @@ public class SysUserController extends BaseController
     }
 
     /**
+     * デフォルトパスワードへリセットする（SP C015）
+     */
+    @Log(title = "ユーザー管理", businessType = BusinessType.UPDATE)
+    @PostMapping("/resetDefaultPwd")
+    public AjaxResult resetDefaultPwd(@RequestBody SysUser user) {
+        if (ValueUtils.isEmpty(user.getUserId())) {
+            throw new ServiceException(MessageUtils.message("E0003", MessageUtils.message("label.userName")));
+        }
+        userService.checkUserAllowed(user);
+        userService.checkUserDataScope(user.getUserId());
+        return toAjax(userService.resetDefaultPwd(user));
+    }
+
+    /**
      * ステータスの変更
      */
     @Log(title = "ユーザー管理", businessType = BusinessType.UPDATE)

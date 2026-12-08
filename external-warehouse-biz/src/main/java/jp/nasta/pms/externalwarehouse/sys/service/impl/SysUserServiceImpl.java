@@ -136,7 +136,10 @@ public class SysUserServiceImpl implements ISysUserService {
      */
     @Override
     public SysUser selectUserById(String userId) {
-        return userMapper.selectUserById(userId);
+        SysUser user = userMapper.selectUserById(userId);
+        // 画面表示用に、保存時の暗号を戻す
+        decodeData(user);
+        return user;
     }
 
     /**
@@ -179,7 +182,8 @@ public class SysUserServiceImpl implements ISysUserService {
     @Override
     public boolean checkPhoneUnique(SysUser user) {
         String userId = user.getUserId();
-        SysUser info = userMapper.checkPhoneUnique(user.getPhonenumber());
+        // 保存値は暗号文なので、同じ方法で照合する
+        SysUser info = userMapper.checkPhoneUnique(encryptContact(user.getPhonenumber()));
         if (StringUtils.isNotNull(info) && !info.getUserId().equals(userId)) {
             return UserConstants.NOT_UNIQUE;
         }
@@ -195,7 +199,8 @@ public class SysUserServiceImpl implements ISysUserService {
     @Override
     public boolean checkEmailUnique(SysUser user) {
         String userId = user.getUserId();
-        SysUser info = userMapper.checkEmailUnique(user.getEmail());
+        // 保存値は暗号文なので、同じ方法で照合する
+        SysUser info = userMapper.checkEmailUnique(encryptContact(user.getEmail()));
         if (StringUtils.isNotNull(info) && !info.getUserId().equals(userId)) {
             return UserConstants.NOT_UNIQUE;
         }
@@ -357,6 +362,21 @@ public class SysUserServiceImpl implements ISysUserService {
             throw new ServiceException(MessageUtils.message("E0007"));
         }
         return result;
+    }
+
+    /**
+     * 共通のシステム設定からデフォルトパスワードを取得し、パスワードをリセットする
+     */
+    @Override
+    public int resetDefaultPwd(SysUser user) {
+        String defaultPassword = configService.selectConfigByKey("sys.default.password");
+        if (StringUtils.isEmpty(defaultPassword)) {
+            throw new ServiceException(MessageUtils.message("E0016",
+                    MessageUtils.message("label.defaultPassword")));
+        }
+        user.setPassword(SecurityUtils.encryptPassword(defaultPassword));
+        user.setUpdateBy(SecurityUtils.getUsername());
+        return resetPwd(user);
     }
 
     /**
@@ -526,16 +546,52 @@ public class SysUserServiceImpl implements ISysUserService {
     }
 
     /**
-     * データを暗号化
+     * メールアドレスと電話番号を保存用に暗号化する
+     *
      * @param user システムユーザー
      */
     private void encodeData(SysUser user) {
-        // データを暗号化
-        if(ValueUtils.isNotEmpty(user.getEmail())){
-            user.setEmail(DecryptUtils.encryptAES(user.getEmail()));
+        if (user == null) {
+            return;
         }
-        if(ValueUtils.isNotEmpty(user.getPhonenumber())){
-            user.setPhonenumber(DecryptUtils.encryptAES(user.getPhonenumber()));
+        user.setEmail(encryptContact(user.getEmail()));
+        user.setPhonenumber(encryptContact(user.getPhonenumber()));
+    }
+
+    /**
+     * メールアドレスと電話番号を画面表示用に復号する
+     *
+     * @param user システムユーザー
+     */
+    private void decodeData(SysUser user) {
+        if (user == null) {
+            return;
+        }
+        user.setEmail(decryptContact(user.getEmail()));
+        user.setPhonenumber(decryptContact(user.getPhonenumber()));
+    }
+
+    /**
+     * 連絡先を暗号化する。未入力はそのまま返す
+     */
+    private String encryptContact(String value) {
+        if (ValueUtils.isEmpty(value)) {
+            return value;
+        }
+        return DecryptUtils.encryptAES(value);
+    }
+
+    /**
+     * 連絡先を復号する。未暗号化の既存値はそのまま返す
+     */
+    private String decryptContact(String value) {
+        if (ValueUtils.isEmpty(value)) {
+            return value;
+        }
+        try {
+            return DecryptUtils.decryptAES(value);
+        } catch (ServiceException ex) {
+            return value;
         }
     }
 }
