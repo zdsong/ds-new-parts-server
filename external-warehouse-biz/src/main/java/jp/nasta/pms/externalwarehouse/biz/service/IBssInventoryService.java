@@ -1,5 +1,7 @@
 package jp.nasta.pms.externalwarehouse.biz.service;
 
+import jp.nasta.pms.common.biz.domain.entity.BssInventoryDetailEntity;
+import jp.nasta.pms.common.biz.domain.entity.MastLocationEntity;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssInventorySearchBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryItemVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryListVo;
@@ -54,4 +56,21 @@ public interface IBssInventoryService {
      * @return 在庫詳細。無い場合は null
      */
     BssInventoryLocationVo selectLocationDetail(String whCd, String locCd);
+
+    /**
+     * 在庫中のパレット明細を取得する（SP701）
+     *
+     * @param palletNo パレット番号
+     * @return 在庫明細
+     */
+    BssInventoryDetailEntity selectStockByPallet(String palletNo);
+
+    /**
+     * 読み取ったロケ番が、パレットの倉庫に属し、在庫ロケと違うか確認する（SP701）
+     *
+     * @param palletNo パレット番号
+     * @param locCd    読み取ったロケ番
+     * @return 移動先ロケーション
+     */
+    MastLocationEntity selectStockByPalletLocation(String palletNo, String locCd);
 }

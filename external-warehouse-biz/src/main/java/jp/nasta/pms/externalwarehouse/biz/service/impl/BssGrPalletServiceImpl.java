@@ -1,5 +1,6 @@
 package jp.nasta.pms.externalwarehouse.biz.service.impl;
 
+import jp.nasta.pms.common.biz.domain.bo.OptionsParamBo;
 import jp.nasta.pms.common.biz.domain.entity.BssGrPalletDetailEntity;
 import jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity;
 import jp.nasta.pms.common.biz.domain.entity.MastLocationEntity;
@@ -12,13 +13,14 @@ import jp.nasta.pms.common.utils.MessageUtils;
 import jp.nasta.pms.common.utils.SecurityUtils;
 import jp.nasta.pms.common.utils.StringUtils;
 import jp.nasta.pms.common.utils.uuid.IdUtils;
+import jp.nasta.pms.common.biz.domain.vo.OptionsKeyValueVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssGrPalletBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssGrPalletSearchBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssGrPalletVo;
 import jp.nasta.pms.externalwarehouse.biz.mapper.BssGrPalletMapper;
-import jp.nasta.pms.externalwarehouse.biz.mapper.BssInventoryMapper;
 import jp.nasta.pms.externalwarehouse.biz.service.IBssGrPalletService;
 import jp.nasta.pms.externalwarehouse.biz.service.IBssInventoryService;
+import jp.nasta.pms.externalwarehouse.biz.service.IMastLocationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -90,10 +92,10 @@ public class BssGrPalletServiceImpl implements IBssGrPalletService {
     private IExternalWarehouseCommonService commonService;
 
     @Autowired
-    private BssInventoryMapper bssInventoryMapper;
+    private IBssInventoryService bssInventoryService;
 
     @Autowired
-    private IBssInventoryService bssInventoryService;
+    private IMastLocationService mastLocationService;
 
     /**
      * パレットを検索リスト
@@ -293,14 +295,8 @@ public class BssGrPalletServiceImpl implements IBssGrPalletService {
         if (StringUtils.isEmpty(whCd)) {
             throw new ServiceException(MessageUtils.message("E0023", MessageUtils.message("label.warehouse")));
         }
-        if (StringUtils.isEmpty(locCd)) {
-            throw new ServiceException(MessageUtils.message("E0003", MessageUtils.message("label.locationCd")));
-        }
-        List<MastLocationEntity> locations = bssInventoryMapper.selectLocationsByLocCd(locCd.trim());
-        if (CollectionUtils.isEmpty(locations)) {
-            // ロケ番は存在しません。
-            throw new ServiceException(MessageUtils.message("E0016", MessageUtils.message("label.locationCd")));
-        }
+        // 先にロケーションマスタへ存在するか確認する
+        List<MastLocationEntity> locations = mastLocationService.selectExistingLocations(locCd);
         for (MastLocationEntity location : locations) {
             if (whCd.trim().equals(location.getWhCd())) {
                 return location;
@@ -329,11 +325,11 @@ public class BssGrPalletServiceImpl implements IBssGrPalletService {
         if (CollectionUtils.isEmpty(pallet.getDetails())) {
             throw new ServiceException(MessageUtils.message("E0003", MessageUtils.message("label.loadedItem")));
         }
-        // 作成以外のパレットは入庫しない
+        // 作成以外のパレットは入庫しない。メッセージには現在の状態名を入れる
         boolean creatable = pallet.getDetails().stream()
                 .allMatch(detail -> PALLET_STATUS_CREATE.equals(detail.getPalletStatus()));
         if (!creatable) {
-            throw new ServiceException(MessageUtils.message("E0074"));
+            throw new ServiceException(MessageUtils.message("E0074", palletStatusLabel(pallet.getDetails())));
         }
 
         MastLocationEntity location = findInboundLocation(pallet.getWhCd(), locCd);
@@ -343,7 +339,9 @@ public class BssGrPalletServiceImpl implements IBssGrPalletService {
                 pallet.getPalletNo(), PALLET_STATUS_PA, PALLET_STATUS_CREATE,
                 now, username, PG_ID_INBOUND);
         if (rows == 0) {
-            throw new ServiceException(MessageUtils.message("E0074"));
+            BssGrPalletVo latest = selectByPalletNo(pallet.getPalletNo());
+            String label = latest == null ? StringUtils.EMPTY : palletStatusLabel(latest.getDetails());
+            throw new ServiceException(MessageUtils.message("E0074", label));
         }
 
         // 入庫したロケと入庫日をパレットへ残す
@@ -365,6 +363,35 @@ public class BssGrPalletServiceImpl implements IBssGrPalletService {
             detail.setPalletStatus(PALLET_STATUS_PA);
         }
         bssInventoryService.registerInboundFromPallet(pallet, PG_ID_INBOUND);
+    }
+
+    /**
+     * 入庫できない明細のパレット状態名を、辞書の表示名で返す
+     */
+    private String palletStatusLabel(List<BssGrPalletDetailEntity> details) {
+        String status = StringUtils.EMPTY;
+        if (!CollectionUtils.isEmpty(details)) {
+            for (BssGrPalletDetailEntity detail : details) {
+                if (!PALLET_STATUS_CREATE.equals(detail.getPalletStatus())) {
+                    status = StringUtils.trimToEmpty(detail.getPalletStatus());
+                    break;
+                }
+            }
+        }
+        if (StringUtils.isEmpty(status)) {
+            return status;
+        }
+        OptionsParamBo param = new OptionsParamBo();
+        param.setCmdOptionName("bss_pallet_status");
+        List<OptionsKeyValueVo> options = commonService.getCommonOptions(param);
+        if (!CollectionUtils.isEmpty(options)) {
+            for (OptionsKeyValueVo option : options) {
+                if (status.equals(option.getKey()) && StringUtils.isNotEmpty(option.getValue())) {
+                    return option.getValue();
+                }
+            }
+        }
+        return status;
     }
 
     /**

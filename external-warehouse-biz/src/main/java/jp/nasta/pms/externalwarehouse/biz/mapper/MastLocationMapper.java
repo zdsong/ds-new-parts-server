@@ -32,6 +32,14 @@ public interface MastLocationMapper {
     MastLocationVo selectById(@Param("id") String id);
 
     /**
+     * ロケ番に一致するロケーションを取得する（倉庫違いも含む）
+     *
+     * @param locCd ロケ番
+     * @return ロケーション一覧
+     */
+    List<MastLocationEntity> selectByLocCd(@Param("locCd") String locCd);
+
+    /**
      * 同一の倉庫コード・ロケーションコードが存在するか確認する
      *
      * @param whCd      倉庫コード

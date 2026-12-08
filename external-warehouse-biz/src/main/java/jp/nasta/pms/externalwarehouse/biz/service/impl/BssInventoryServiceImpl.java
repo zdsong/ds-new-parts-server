@@ -4,6 +4,7 @@ import jp.nasta.pms.common.biz.domain.entity.BssInventoryDetailEntity;
 import jp.nasta.pms.common.biz.domain.entity.BssInventoryHistoryEntity;
 import jp.nasta.pms.common.biz.domain.entity.BssGrPalletDetailEntity;
 import jp.nasta.pms.common.biz.domain.entity.MastItemEntity;
+import jp.nasta.pms.common.biz.domain.entity.MastLocationEntity;
 import jp.nasta.pms.common.biz.enums.BssInventoryHistStatusEnum;
 import jp.nasta.pms.common.biz.enums.BssInventoryLastStatusEnum;
 import jp.nasta.pms.common.biz.enums.BssInventoryStatusEnum;
@@ -21,6 +22,7 @@ import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssInventorySearchBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.*;
 import jp.nasta.pms.externalwarehouse.biz.mapper.BssInventoryMapper;
 import jp.nasta.pms.externalwarehouse.biz.service.IBssInventoryService;
+import jp.nasta.pms.externalwarehouse.biz.service.IMastLocationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -94,6 +96,9 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
 
     @Autowired
     private BssInventoryMapper bssInventoryMapper;
+
+    @Autowired
+    private IMastLocationService mastLocationService;
 
     /**
      * パレット番号表の初回印刷に合わせて、在庫情報詳細と在庫履歴を登録する
@@ -292,6 +297,57 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
         header.setPallets(pallets == null ? List.of() : pallets);
         header.setHistories(groupHistories(bssInventoryMapper.selectHistoryByItemCode(code)));
         return header;
+    }
+
+    /**
+     * 在庫中のパレットを返す。在庫情報詳細に無い番号はエラーにする
+     */
+    @Override
+    public BssInventoryDetailEntity selectStockByPallet(String palletNo) {
+        String trimmed = StringUtils.trim(palletNo);
+        if (StringUtils.isEmpty(trimmed)) {
+            throw new ServiceException(MessageUtils.message("E0003",
+                    MessageUtils.message("label.palletNo")));
+        }
+        List<BssInventoryDetailEntity> rows = bssInventoryMapper.selectPaDetailsByPalletNo(
+                trimmed, BssInventoryStatusEnum.PA.getCode());
+        if (CollectionUtils.isEmpty(rows)) {
+            throw new ServiceException(MessageUtils.message("E0016",
+                    MessageUtils.message("label.inventoryInfo")));
+        }
+        return rows.get(0);
+    }
+
+    /**
+     * ロケ番の存在を確認したあと、現在の倉庫と在庫ロケを確認する
+     */
+    @Override
+    public MastLocationEntity selectStockByPalletLocation(String palletNo, String locCd) {
+        BssInventoryDetailEntity stock = selectStockByPallet(palletNo);
+        // 先にロケーションマスタへ存在するか確認する
+        List<MastLocationEntity> locations = mastLocationService.selectExistingLocations(locCd);
+        String scanned = StringUtils.trim(locCd);
+        // パレットの倉庫に属するロケだけを移動先にする
+        String warehouseCode = StringUtils.trimToEmpty(stock.getWhCd());
+        MastLocationEntity matched = null;
+        for (MastLocationEntity location : locations) {
+            if (warehouseCode.equals(StringUtils.trimToEmpty(location.getWhCd()))) {
+                matched = location;
+                break;
+            }
+        }
+        if (matched == null) {
+            String warehouseName = StringUtils.trimToNull(bssInventoryMapper.selectWarehouseName(stock.getWhCd()));
+            if (warehouseName == null) {
+                warehouseName = warehouseCode;
+            }
+            throw new ServiceException(MessageUtils.message("E0079", warehouseName));
+        }
+        // パレット読取時の在庫ロケと同じロケへは移動しない
+        if (scanned.equals(StringUtils.trimToEmpty(stock.getLocCd()))) {
+            throw new ServiceException(MessageUtils.message("E0080"));
+        }
+        return matched;
     }
 
     /**

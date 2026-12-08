@@ -32,6 +32,14 @@ public interface IMastLocationService {
     MastLocationVo selectById(String id);
 
     /**
+     * ロケーションマスタに存在するロケを返す。無いときはエラーにする
+     *
+     * @param locCd 読み取ったロケ番
+     * @return ロケーション一覧
+     */
+    List<MastLocationEntity> selectExistingLocations(String locCd);
+
+    /**
      * 同一の倉庫コード・ロケーションコードが存在するか確認する
      *
      * @param whCd      倉庫コード

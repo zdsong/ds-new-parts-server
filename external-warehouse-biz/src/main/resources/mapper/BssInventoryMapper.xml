@@ -133,18 +133,6 @@
         </foreach>
     </select>
 
-    <!-- ロケ番に一致するロケーションを取得する -->
-    <select id="selectLocationsByLocCd" resultType="jp.nasta.pms.common.biz.domain.entity.MastLocationEntity">
-        select
-            wh_cd as whCd,
-            zone_cd as zoneCd,
-            loc_cd as locCd,
-            loc_nm as locNm
-        from mast_location
-        where loc_cd = #{locCd}
-          and delete_flg = '0'
-    </select>
-
     <!-- ロケーションの保管エリアコードを取得する -->
     <select id="selectZoneCd" resultType="string">
         select zone_cd
@@ -152,6 +140,15 @@
         where wh_cd = #{whCd}
           and loc_cd = #{locCd}
           and delete_flg = '0'
+        limit 1
+    </select>
+
+    <!-- 倉庫名を取得する -->
+    <select id="selectWarehouseName" resultType="string">
+        select wh_nm
+        from mast_warehouse
+        where delete_flg = '0'
+          and wh_cd = #{whCd}
         limit 1
     </select>
 

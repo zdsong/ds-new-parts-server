@@ -73,14 +73,14 @@ public class TransferOrderController extends BaseController {
     }
 
     /**
-     * パレット番号で本日の出庫明細を取得する（SP501）。
+     * スキャンしたパレットの本日の出庫明細を取得する（SP501）。
      * 在庫を確認してから、移動依頼の有無を確認する。
      *
      * @param palletNo パレット番号
      * @return 出庫明細
      */
-    @GetMapping("/outbound/pallet")
-    public AjaxResult outboundByPallet(@RequestParam("palletNo") String palletNo) {
+    @GetMapping("/outbound/pallet/scan")
+    public AjaxResult scanOutboundPallet(@RequestParam("palletNo") String palletNo) {
         return success(bssTransferOrderService.selectTodayOutboundByPallet(palletNo));
     }
 

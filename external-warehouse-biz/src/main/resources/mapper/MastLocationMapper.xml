@@ -92,6 +92,18 @@
         </if>
     </select>
 
+    <!-- ロケ番に一致するロケーションを取得する -->
+    <select id="selectByLocCd" resultType="jp.nasta.pms.common.biz.domain.entity.MastLocationEntity">
+        select
+            wh_cd as whCd,
+            zone_cd as zoneCd,
+            loc_cd as locCd,
+            loc_nm as locNm
+        from mast_location
+        where loc_cd = #{locCd}
+          and delete_flg = '0'
+    </select>
+
     <!-- ロケーションマスタを登録 -->
     <insert id="insert" parameterType="jp.nasta.pms.common.biz.domain.entity.MastLocationEntity">
         insert into mast_location

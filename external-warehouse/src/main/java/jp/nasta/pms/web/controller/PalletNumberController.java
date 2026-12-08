@@ -44,10 +44,10 @@ public class PalletNumberController extends BaseController {
     }
 
     /**
-     * 入庫ロケが予定倉庫のロケか確認する（SP401）
+     * スキャンした入庫ロケが予定倉庫のロケか確認する（SP401）
      */
-    @GetMapping("/inbound/location")
-    public AjaxResult inboundLocation(@RequestParam("whCd") String whCd, @RequestParam("locCd") String locCd) {
+    @GetMapping("/inbound/location/scan")
+    public AjaxResult scanInboundLocation(@RequestParam("whCd") String whCd, @RequestParam("locCd") String locCd) {
         MastLocationEntity location = bssGrPalletService.findInboundLocation(whCd, locCd);
         return success(location);
     }

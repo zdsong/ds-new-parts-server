@@ -55,6 +55,30 @@ public class InventoryController extends BaseController {
     }
 
     /**
+     * スキャンしたパレットの在庫明細を取得する（SP701）
+     *
+     * @param palletNo パレット番号
+     * @return 在庫明細
+     */
+    @GetMapping("/pallet/scan")
+    public AjaxResult scanPallet(@RequestParam("palletNo") String palletNo) {
+        return success(bssInventoryService.selectStockByPallet(palletNo));
+    }
+
+    /**
+     * スキャンしたロケ番が、現在の倉庫の別ロケか確認する（SP701）
+     *
+     * @param palletNo パレット番号
+     * @param locCd    読み取ったロケ番
+     * @return 移動先ロケーション
+     */
+    @GetMapping("/pallet/location/scan")
+    public AjaxResult scanPalletLocation(@RequestParam("palletNo") String palletNo,
+                                         @RequestParam("locCd") String locCd) {
+        return success(bssInventoryService.selectStockByPalletLocation(palletNo, locCd));
+    }
+
+    /**
      * ロケ番の在庫詳細を取得する
      *
      * @param whCd  倉庫コード

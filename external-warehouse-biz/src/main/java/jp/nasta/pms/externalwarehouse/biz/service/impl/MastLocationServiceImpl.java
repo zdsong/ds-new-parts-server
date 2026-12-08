@@ -7,6 +7,7 @@ import jp.nasta.pms.common.core.domain.ImportFileErrorVo;
 import jp.nasta.pms.common.exception.ServiceException;
 import jp.nasta.pms.common.utils.MessageUtils;
 import jp.nasta.pms.common.utils.SecurityUtils;
+import jp.nasta.pms.common.utils.StringUtils;
 import jp.nasta.pms.common.utils.file.FileUtils;
 import jp.nasta.pms.common.utils.uuid.IdUtils;
 import jp.nasta.pms.externalwarehouse.biz.constants.BizConstants;
@@ -21,6 +22,7 @@ import org.apache.commons.csv.CSVRecord;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -64,6 +66,24 @@ public class MastLocationServiceImpl implements IMastLocationService {
     @Override
     public MastLocationVo selectById(String id) {
         return mastLocationMapper.selectById(id);
+    }
+
+    /**
+     * ロケーションマスタを先に確認し、ロケ番が無いときはエラーにする
+     */
+    @Override
+    public List<MastLocationEntity> selectExistingLocations(String locCd) {
+        String scanned = StringUtils.trim(locCd);
+        if (StringUtils.isEmpty(scanned)) {
+            throw new ServiceException(MessageUtils.message("E0003",
+                    MessageUtils.message("label.locationCd")));
+        }
+        List<MastLocationEntity> locations = mastLocationMapper.selectByLocCd(scanned);
+        if (CollectionUtils.isEmpty(locations)) {
+            throw new ServiceException(MessageUtils.message("E0016",
+                    MessageUtils.message("label.locationCd")));
+        }
+        return locations;
     }
 
     /**
