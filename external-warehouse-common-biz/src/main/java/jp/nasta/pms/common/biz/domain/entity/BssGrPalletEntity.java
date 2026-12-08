@@ -5,18 +5,15 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serial;
-import java.io.Serial;
-import java.math.BigDecimal;
-import jp.nasta.pms.common.annotation.EncryptedField;
 
 /**
- * パレット番号 (bss_pallet_number)
+ * パレット (bss_gr_pallet)
  *
  * @author nextosd
  */
 @EqualsAndHashCode(callSuper = true)
 @Data
-public class BssPalletNumberEntity extends BaseEntity {
+public class BssGrPalletEntity extends BaseEntity {
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -35,11 +32,6 @@ public class BssPalletNumberEntity extends BaseEntity {
      * バーコード
      */
     private String barcode;
-
-    /**
-     * 保管期間
-     */
-    private String storagePeriod;
 
     /**
      * 部品区分
@@ -62,19 +54,29 @@ public class BssPalletNumberEntity extends BaseEntity {
     private String zoneCd;
 
     /**
-     * ロケ番
+     * ロケコード
      */
     private String locCd;
 
     /**
-     * パレット番号合并フラグ
+     * 担当者
      */
-    private String mergeFlg;
+    private String assigneeBy;
 
     /**
-     * 印刷フラグ
+     * 初物フラグ（0:通常 / 1:初物）
+     */
+    private String firstOfSeasonFlg;
+
+    /**
+     * 印刷フラグ（0:未印刷 / 1:印刷済み）
      */
     private String printedFlg;
+
+    /**
+     * システム備考
+     */
+    private String sysMemo;
 
     /**
      * 備考1
@@ -87,13 +89,7 @@ public class BssPalletNumberEntity extends BaseEntity {
     private String memo2;
 
     /**
-     * 削除フラグ
-     */
-    private String deleteFlg;
-
-    /**
      * Version
      */
     private Integer version;
-
 }

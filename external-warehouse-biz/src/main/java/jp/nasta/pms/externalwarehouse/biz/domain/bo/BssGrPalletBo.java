@@ -1,7 +1,7 @@
 package jp.nasta.pms.externalwarehouse.biz.domain.bo;
 
-import jp.nasta.pms.common.biz.domain.entity.BssPalletNumberDetailEntity;
-import jp.nasta.pms.common.biz.domain.entity.BssPalletNumberEntity;
+import jp.nasta.pms.common.biz.domain.entity.BssGrPalletDetailEntity;
+import jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -9,7 +9,7 @@ import java.io.Serial;
 import java.util.List;
 
 /**
- * パレット番号 登録・更新パラメータ
+ * パレット 登録・更新パラメータ (bss_gr_pallet)
  *
  * パレット情報（ヘッダ）と積載明細（明細）をまとめて受け取る。
  *
@@ -17,7 +17,7 @@ import java.util.List;
  */
 @EqualsAndHashCode(callSuper = true)
 @Data
-public class BssPalletNumberBo extends BssPalletNumberEntity {
+public class BssGrPalletBo extends BssGrPalletEntity {
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -25,5 +25,5 @@ public class BssPalletNumberBo extends BssPalletNumberEntity {
     /**
      * 積載明細
      */
-    private List<BssPalletNumberDetailEntity> details;
+    private List<BssGrPalletDetailEntity> details;
 }

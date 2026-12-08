@@ -1,0 +1,357 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="jp.nasta.pms.externalwarehouse.biz.mapper.BssGrPalletMapper">
+
+    <resultMap type="jp.nasta.pms.externalwarehouse.biz.domain.vo.BssGrPalletVo"
+               id="BssGrPalletVoResult">
+        <id property="id" column="id"/>
+        <result property="palletNo" column="pallet_no"/>
+        <result property="barcode" column="barcode"/>
+        <result property="classification" column="classification"/>
+        <result property="inboundDate" column="inbound_date"/>
+        <result property="whCd" column="wh_cd"/>
+        <result property="zoneCd" column="zone_cd"/>
+        <result property="locCd" column="loc_cd"/>
+        <result property="assigneeBy" column="assignee_by"/>
+        <result property="assigneeNm" column="assignee_nm"/>
+        <result property="firstOfSeasonFlg" column="first_of_season_flg"/>
+        <result property="printedFlg" column="printed_flg"/>
+        <result property="sysMemo" column="sys_memo"/>
+        <result property="memo1" column="memo1"/>
+        <result property="memo2" column="memo2"/>
+        <result property="createTime" column="create_time"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createPgId" column="create_pg_id"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updatePgId" column="update_pg_id"/>
+        <result property="version" column="version"/>
+        <result property="whNm" column="wh_nm"/>
+    </resultMap>
+
+    <resultMap type="jp.nasta.pms.common.biz.domain.entity.BssGrPalletDetailEntity"
+               id="BssGrPalletDetailResult">
+        <id property="id" column="id"/>
+        <result property="palletNo" column="pallet_no"/>
+        <result property="palletSubNo" column="pallet_sub_no"/>
+        <result property="itemCode" column="item_code"/>
+        <result property="itemName" column="item_name"/>
+        <result property="storageQty" column="storage_qty"/>
+        <result property="storageCapacity" column="storage_capacity"/>
+        <result property="palletStatus" column="pallet_status"/>
+        <result property="usableFlag" column="usable_flag"/>
+        <result property="remarks" column="remarks"/>
+        <result property="createTime" column="create_time"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createPgId" column="create_pg_id"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updatePgId" column="update_pg_id"/>
+        <result property="version" column="version"/>
+    </resultMap>
+
+    <!-- パレット検索用の共通SQL -->
+    <sql id="selectBssGrPalletVo">
+        select
+            pn.id,
+            pn.pallet_no,
+            pn.barcode,
+            pn.classification,
+            pn.inbound_date,
+            pn.wh_cd,
+            pn.zone_cd,
+            pn.loc_cd,
+            pn.assignee_by,
+            coalesce(nullif(su.nick_name, ''), pn.assignee_by) as assignee_nm,
+            pn.first_of_season_flg,
+            pn.printed_flg,
+            pn.sys_memo,
+            pn.memo1,
+            pn.memo2,
+            pn.create_time,
+            pn.create_by,
+            pn.create_pg_id,
+            pn.update_time,
+            pn.update_by,
+            pn.update_pg_id,
+            pn.version,
+            mw.wh_nm
+        from bss_gr_pallet pn
+        left join mast_warehouse mw
+            on mw.wh_cd = pn.wh_cd
+            and mw.delete_flg = '0'
+        left join sys_user su
+            on su.user_name = pn.assignee_by
+    </sql>
+
+    <!-- 積載明細検索用の共通SQL -->
+    <sql id="selectBssGrPalletDetail">
+        select
+            pnd.id,
+            pnd.pallet_no,
+            pnd.pallet_sub_no,
+            pnd.item_code,
+            pnd.item_name,
+            pnd.storage_qty,
+            pnd.storage_capacity,
+            pnd.pallet_status,
+            pnd.usable_flag,
+            pnd.remarks,
+            pnd.create_time,
+            pnd.create_by,
+            pnd.create_pg_id,
+            pnd.update_time,
+            pnd.update_by,
+            pnd.update_pg_id,
+            pnd.version
+        from bss_gr_pallet_detail pnd
+    </sql>
+
+    <!-- パレットを検索リスト -->
+    <select id="selectList" parameterType="jp.nasta.pms.externalwarehouse.biz.domain.bo.BssGrPalletSearchBo"
+            resultMap="BssGrPalletVoResult">
+        <include refid="selectBssGrPalletVo"/>
+        <where>
+            <if test="whCd != null and whCd != ''">
+                and pn.wh_cd = #{whCd}
+            </if>
+            <if test="locCd != null and locCd != ''">
+                and pn.loc_cd like concat('%', #{locCd}, '%')
+            </if>
+            <if test="palletNo != null and palletNo != ''">
+                and pn.pallet_no like concat('%', #{palletNo}, '%')
+            </if>
+            <if test="classification != null and classification != ''">
+                and pn.classification = #{classification}
+            </if>
+            <if test="firstOfSeasonFlg != null and firstOfSeasonFlg != ''">
+                and pn.first_of_season_flg = #{firstOfSeasonFlg}
+            </if>
+            <if test="inboundDate != null and inboundDate != ''">
+                and replace(replace(coalesce(pn.inbound_date, ''), '/', ''), '-', '')
+                    like concat(replace(replace(#{inboundDate}, '/', ''), '-', ''), '%')
+            </if>
+            <if test="itemCode != null and itemCode != ''">
+                and exists (
+                    select 1
+                    from bss_gr_pallet_detail pnd
+                    where pnd.pallet_no = pn.pallet_no
+                      and pnd.item_code like concat('%', #{itemCode}, '%')
+                )
+            </if>
+            <if test="itemName != null and itemName != ''">
+                and exists (
+                    select 1
+                    from bss_gr_pallet_detail pnd
+                    where pnd.pallet_no = pn.pallet_no
+                      and pnd.item_name like concat('%', #{itemName}, '%')
+                )
+            </if>
+            <if test="palletStatus != null and palletStatus != ''">
+                and exists (
+                    select 1
+                    from bss_gr_pallet_detail pnd
+                    where pnd.pallet_no = pn.pallet_no
+                      and pnd.pallet_status = #{palletStatus}
+                )
+            </if>
+        </where>
+        order by pn.pallet_no desc
+    </select>
+
+    <!-- パレット番号を検索 -->
+    <select id="selectByPalletNo" parameterType="String" resultMap="BssGrPalletVoResult">
+        <include refid="selectBssGrPalletVo"/>
+        where pn.pallet_no = #{palletNo}
+    </select>
+
+    <!-- 積載明細を検索する -->
+    <select id="selectDetailsByPalletNos" resultMap="BssGrPalletDetailResult">
+        <include refid="selectBssGrPalletDetail"/>
+        where pnd.pallet_no in
+        <foreach collection="palletNos" item="palletNo" open="(" separator="," close=")">
+            #{palletNo}
+        </foreach>
+        order by pnd.pallet_no, pnd.pallet_sub_no, pnd.item_code
+    </select>
+
+    <!-- パレット番号が存在するか確認する -->
+    <select id="countByPalletNo" resultType="int">
+        select count(1)
+        from bss_gr_pallet
+        where pallet_no = #{palletNo}
+    </select>
+
+    <!-- パレットを登録 -->
+    <insert id="insert" parameterType="jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity">
+        insert into bss_gr_pallet
+        (
+            id,
+            pallet_no,
+            barcode,
+            classification,
+            inbound_date,
+            wh_cd,
+            zone_cd,
+            loc_cd,
+            assignee_by,
+            first_of_season_flg,
+            printed_flg,
+            sys_memo,
+            memo1,
+            memo2,
+            create_time,
+            create_by,
+            create_pg_id,
+            update_time,
+            update_by,
+            update_pg_id,
+            version
+        )
+        values
+        (
+            #{id},
+            #{palletNo},
+            #{barcode},
+            #{classification},
+            #{inboundDate,jdbcType=VARCHAR},
+            #{whCd},
+            #{zoneCd,jdbcType=VARCHAR},
+            #{locCd},
+            #{assigneeBy,jdbcType=VARCHAR},
+            #{firstOfSeasonFlg},
+            #{printedFlg},
+            #{sysMemo,jdbcType=VARCHAR},
+            #{memo1,jdbcType=VARCHAR},
+            #{memo2,jdbcType=VARCHAR},
+            #{createTime},
+            #{createBy},
+            #{createPgId},
+            #{updateTime},
+            #{updateBy},
+            #{updatePgId},
+            #{version}
+        )
+    </insert>
+
+    <!-- パレットを更新（楽観的排他制御） -->
+    <update id="update" parameterType="jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity">
+        update bss_gr_pallet
+        set
+            classification = #{classification},
+            inbound_date = #{inboundDate,jdbcType=VARCHAR},
+            wh_cd = #{whCd},
+            zone_cd = #{zoneCd,jdbcType=VARCHAR},
+            loc_cd = #{locCd},
+            assignee_by = #{assigneeBy,jdbcType=VARCHAR},
+            first_of_season_flg = #{firstOfSeasonFlg},
+            sys_memo = #{sysMemo,jdbcType=VARCHAR},
+            memo1 = #{memo1,jdbcType=VARCHAR},
+            memo2 = #{memo2,jdbcType=VARCHAR},
+            update_time = #{updateTime},
+            update_by = #{updateBy},
+            update_pg_id = #{updatePgId},
+            version = version + 1
+        where pallet_no = #{palletNo}
+          and version = #{version}
+    </update>
+
+    <!-- 未印刷のパレットを印刷済みに更新する -->
+    <update id="updatePrintedFlg" parameterType="jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity">
+        update bss_gr_pallet
+        set
+            printed_flg = #{printedFlg},
+            update_time = #{updateTime},
+            update_by = #{updateBy},
+            update_pg_id = #{updatePgId},
+            version = version + 1
+        where pallet_no = #{palletNo}
+          and printed_flg &lt;&gt; #{printedFlg}
+    </update>
+
+    <!-- パレットを物理削除 -->
+    <delete id="deletePhysically">
+        delete from bss_gr_pallet
+        where pallet_no = #{palletNo}
+    </delete>
+
+    <!-- 積載明細を登録 -->
+    <insert id="insertDetail" parameterType="jp.nasta.pms.common.biz.domain.entity.BssGrPalletDetailEntity">
+        insert into bss_gr_pallet_detail
+        (
+            id,
+            pallet_no,
+            pallet_sub_no,
+            item_code,
+            item_name,
+            storage_qty,
+            storage_capacity,
+            pallet_status,
+            usable_flag,
+            remarks,
+            create_time,
+            create_by,
+            create_pg_id,
+            update_time,
+            update_by,
+            update_pg_id,
+            version
+        )
+        values
+        (
+            #{id},
+            #{palletNo},
+            #{palletSubNo},
+            #{itemCode},
+            #{itemName,jdbcType=VARCHAR},
+            #{storageQty},
+            #{storageCapacity,jdbcType=NUMERIC},
+            #{palletStatus,jdbcType=VARCHAR},
+            #{usableFlag},
+            #{remarks,jdbcType=VARCHAR},
+            #{createTime},
+            #{createBy},
+            #{createPgId},
+            #{updateTime},
+            #{updateBy},
+            #{updatePgId},
+            #{version}
+        )
+    </insert>
+
+    <!-- 積載明細をパレット番号単位で削除する -->
+    <delete id="deleteDetailsByPalletNo">
+        delete from bss_gr_pallet_detail
+        where pallet_no = #{palletNo}
+    </delete>
+
+    <!-- 作成中の積載明細を入庫状態へ更新する -->
+    <update id="updateDetailStatus">
+        update bss_gr_pallet_detail
+        set
+            pallet_status = #{palletStatus},
+            update_time = #{updateTime},
+            update_by = #{updateBy},
+            update_pg_id = #{updatePgId},
+            version = version + 1
+        where pallet_no = #{palletNo}
+          and pallet_status = #{fromStatus}
+    </update>
+
+    <!-- 入庫したロケと入庫日をパレットへ反映する -->
+    <update id="updateInboundPlace" parameterType="jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity">
+        update bss_gr_pallet
+        set
+            loc_cd = #{locCd},
+            zone_cd = #{zoneCd,jdbcType=VARCHAR},
+            inbound_date = #{inboundDate},
+            update_time = #{updateTime},
+            update_by = #{updateBy},
+            update_pg_id = #{updatePgId},
+            version = version + 1
+        where pallet_no = #{palletNo}
+    </update>
+
+</mapper>

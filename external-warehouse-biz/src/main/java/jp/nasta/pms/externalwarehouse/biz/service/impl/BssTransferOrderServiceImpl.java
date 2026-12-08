@@ -26,7 +26,7 @@ import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssTransferDetailVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssTransferItemVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssTransferListVo;
 import jp.nasta.pms.externalwarehouse.biz.mapper.BssInventoryMapper;
-import jp.nasta.pms.externalwarehouse.biz.mapper.BssPalletNumberMapper;
+import jp.nasta.pms.externalwarehouse.biz.mapper.BssGrPalletMapper;
 import jp.nasta.pms.externalwarehouse.biz.mapper.BssTransferMapper;
 import jp.nasta.pms.externalwarehouse.biz.mapper.BssTransferOrderMapper;
 import jp.nasta.pms.externalwarehouse.biz.service.IBssTransferOrderService;
@@ -88,7 +88,7 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
     private BssInventoryMapper bssInventoryMapper;
 
     @Autowired
-    private BssPalletNumberMapper bssPalletNumberMapper;
+    private BssGrPalletMapper bssGrPalletMapper;
 
     @Autowired
     private ISysRangedSeqService sysRangedSeqService;
@@ -616,8 +616,8 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
 
         // 移動登録で発番したパレットを物理削除する
         for (String palletNo : issuedPalletNos) {
-            bssPalletNumberMapper.deleteDetailsPhysically(palletNo);
-            bssPalletNumberMapper.deletePhysically(palletNo);
+            bssGrPalletMapper.deleteDetailsByPalletNo(palletNo);
+            bssGrPalletMapper.deletePhysically(palletNo);
         }
     }
 

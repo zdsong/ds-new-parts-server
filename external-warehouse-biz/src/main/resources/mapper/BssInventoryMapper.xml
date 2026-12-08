@@ -133,6 +133,18 @@
         </foreach>
     </select>
 
+    <!-- ロケ番に一致するロケーションを取得する -->
+    <select id="selectLocationsByLocCd" resultType="jp.nasta.pms.common.biz.domain.entity.MastLocationEntity">
+        select
+            wh_cd as whCd,
+            zone_cd as zoneCd,
+            loc_cd as locCd,
+            loc_nm as locNm
+        from mast_location
+        where loc_cd = #{locCd}
+          and delete_flg = '0'
+    </select>
+
     <!-- ロケーションの保管エリアコードを取得する -->
     <select id="selectZoneCd" resultType="string">
         select zone_cd
@@ -428,20 +440,19 @@
             cast(d.id as varchar) as id,
             d.pallet_no as palletNo,
             coalesce(nullif(mw.wh_nm, ''), d.wh_cd) as warehouse,
-            coalesce(nullif(st.dict_label, ''), pnd.storage_type) as storageType,
+            coalesce(nullif(st.dict_label, ''), pnd.pallet_status) as storageType,
             d.qty as quantity,
             coalesce(nullif(uf.dict_label, ''), pnd.usable_flag) as usable,
             pnd.remarks as remark
         from bss_inventory_detail d
-        left join bss_pallet_number_detail pnd
+        left join bss_gr_pallet_detail pnd
             on pnd.pallet_no = d.pallet_no
            and pnd.item_code = d.item_code
-           and pnd.delete_flg = '0'
         left join mast_warehouse mw
             on mw.wh_cd = d.wh_cd
         left join sys_dict_data st
-            on st.dict_type = 'bss_pallet_storage_type'
-           and st.dict_value = pnd.storage_type
+            on st.dict_type = 'bss_pallet_status'
+           and st.dict_value = pnd.pallet_status
         left join sys_dict_data uf
             on uf.dict_type = 'sys_usable_flag'
            and uf.dict_value = pnd.usable_flag
@@ -456,7 +467,7 @@
         select
             cast(h.id as varchar) as id,
             h.pallet_no as palletNo,
-            nullif(pn.storage_period, '') as storagePeriod,
+            null as storagePeriod,
             concat(coalesce(nullif(mw.wh_nm, ''), h.wh_cd), ' ', h.loc_cd) as place,
             coalesce(nullif(hs.dict_label, ''), h.status) as status,
             coalesce(nullif(mw.wh_nm, ''), h.wh_cd) as warehouse,
@@ -470,9 +481,6 @@
             coalesce(nullif(substring(h.io_datetime from 1 for 16), ''), to_char(h.update_time, 'YYYY/MM/DD HH24:MI')) as updatedAt,
             coalesce(nullif(su.nick_name, ''), h.update_by) as updater
         from bss_inventory_history h
-        left join bss_pallet_number pn
-            on pn.pallet_no = h.pallet_no
-           and pn.delete_flg = '0'
         left join mast_warehouse mw
             on mw.wh_cd = h.wh_cd
         left join sys_dict_data hs
@@ -510,23 +518,19 @@
         select
             cast(d.id as varchar) as id,
             d.pallet_no as palletNo,
-            nullif(pn.storage_period, '') as storagePeriod,
+            null as storagePeriod,
             d.item_code as itemCode,
             d.item_name as itemName,
-            coalesce(nullif(st.dict_label, ''), pnd.storage_type) as storageType,
+            coalesce(nullif(st.dict_label, ''), pnd.pallet_status) as storageType,
             d.qty as quantity,
             coalesce(nullif(uf.dict_label, ''), pnd.usable_flag) as usable
         from bss_inventory_detail d
-        left join bss_pallet_number pn
-            on pn.pallet_no = d.pallet_no
-           and pn.delete_flg = '0'
-        left join bss_pallet_number_detail pnd
+        left join bss_gr_pallet_detail pnd
             on pnd.pallet_no = d.pallet_no
            and pnd.item_code = d.item_code
-           and pnd.delete_flg = '0'
         left join sys_dict_data st
-            on st.dict_type = 'bss_pallet_storage_type'
-           and st.dict_value = pnd.storage_type
+            on st.dict_type = 'bss_pallet_status'
+           and st.dict_value = pnd.pallet_status
         left join sys_dict_data uf
             on uf.dict_type = 'sys_usable_flag'
            and uf.dict_value = pnd.usable_flag

@@ -1,6 +1,7 @@
 package jp.nasta.pms.externalwarehouse.biz.mapper;
 
 import jp.nasta.pms.common.biz.domain.entity.BssInventoryDetailEntity;
+import jp.nasta.pms.common.biz.domain.entity.MastLocationEntity;
 import jp.nasta.pms.common.biz.domain.entity.BssInventoryHistoryEntity;
 import jp.nasta.pms.common.biz.domain.entity.MastItemEntity;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssInventorySearchBo;
@@ -54,6 +55,14 @@ public interface BssInventoryMapper {
      * @return 保管エリアコード
      */
     String selectZoneCd(@Param("whCd") String whCd, @Param("locCd") String locCd);
+
+    /**
+     * ロケ番に一致するロケーションを取得する（倉庫違いも含む）
+     *
+     * @param locCd ロケ番
+     * @return ロケーション一覧
+     */
+    List<MastLocationEntity> selectLocationsByLocCd(@Param("locCd") String locCd);
 
     /**
      * 在庫情報詳細をIDで取得する

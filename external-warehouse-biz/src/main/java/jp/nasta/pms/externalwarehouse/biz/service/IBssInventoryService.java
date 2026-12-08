@@ -4,7 +4,7 @@ import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssInventorySearchBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryItemVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryListVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryLocationVo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssPalletNumberVo;
+import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssGrPalletVo;
 
 import java.util.List;
 
@@ -20,7 +20,15 @@ public interface IBssInventoryService {
      *
      * @param pallet パレット情報（積載明細を含む）
      */
-    void registerInboundFromPallet(BssPalletNumberVo pallet);
+    void registerInboundFromPallet(BssGrPalletVo pallet);
+
+    /**
+     * パレットの入庫に合わせて、在庫情報詳細と在庫履歴を登録する
+     *
+     * @param pallet パレット情報（積載明細と入庫ロケを含む）
+     * @param pgId   登録プログラムＩＤ
+     */
+    void registerInboundFromPallet(BssGrPalletVo pallet, String pgId);
 
     /**
      * 在庫一覧を取得する

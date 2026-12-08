@@ -1,18 +1,19 @@
 package jp.nasta.pms.web.controller;
 
 import jp.nasta.pms.common.annotation.Log;
-import jp.nasta.pms.common.biz.domain.entity.BssPalletNumberDetailEntity;
-import jp.nasta.pms.common.biz.domain.entity.BssPalletNumberEntity;
+import jp.nasta.pms.common.biz.domain.entity.BssGrPalletDetailEntity;
+import jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity;
+import jp.nasta.pms.common.biz.domain.entity.MastLocationEntity;
 import jp.nasta.pms.common.core.controller.BaseController;
 import jp.nasta.pms.common.core.domain.AjaxResult;
 import jp.nasta.pms.common.core.page.TableDataInfo;
 import jp.nasta.pms.common.enums.BusinessType;
 import jp.nasta.pms.common.utils.MessageUtils;
 import jp.nasta.pms.common.utils.StringUtils;
-import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssPalletNumberBo;
-import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssPalletNumberSearchBo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssPalletNumberVo;
-import jp.nasta.pms.externalwarehouse.biz.service.IBssPalletNumberService;
+import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssGrPalletBo;
+import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssGrPalletSearchBo;
+import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssGrPalletVo;
+import jp.nasta.pms.externalwarehouse.biz.service.IBssGrPalletService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.CollectionUtils;
 import org.springframework.web.bind.annotation.*;
@@ -21,7 +22,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * パレット番号 Controller
+ * パレット Controller（bss_gr_pallet）
  *
  * @author nextosd
  */
@@ -30,16 +31,35 @@ import java.util.List;
 public class PalletNumberController extends BaseController {
 
     @Autowired
-    private IBssPalletNumberService bssPalletNumberService;
+    private IBssGrPalletService bssGrPalletService;
 
     /**
-     * パレット番号のリスト
+     * パレットのリスト
      */
     @GetMapping("/list")
-    public TableDataInfo list(BssPalletNumberSearchBo searchBo) {
+    public TableDataInfo list(BssGrPalletSearchBo searchBo) {
         startPage();
-        List<BssPalletNumberVo> list = bssPalletNumberService.selectList(searchBo);
+        List<BssGrPalletVo> list = bssGrPalletService.selectList(searchBo);
         return getDataTable(list);
+    }
+
+    /**
+     * 入庫ロケが予定倉庫のロケか確認する（SP401）
+     */
+    @GetMapping("/inbound/location")
+    public AjaxResult inboundLocation(@RequestParam("whCd") String whCd, @RequestParam("locCd") String locCd) {
+        MastLocationEntity location = bssGrPalletService.findInboundLocation(whCd, locCd);
+        return success(location);
+    }
+
+    /**
+     * ロケ入庫を確定する（SP401）。パレット状態を入庫にし、在庫を登録する
+     */
+    @Log(title = "ロケ入庫登録", businessType = BusinessType.UPDATE)
+    @PostMapping("/inbound")
+    public AjaxResult inbound(@RequestBody BssGrPalletBo bo) {
+        bssGrPalletService.receiveInbound(bo.getPalletNo(), bo.getLocCd());
+        return success(MessageUtils.message("I0001"));
     }
 
     /**
@@ -47,7 +67,7 @@ public class PalletNumberController extends BaseController {
      */
     @GetMapping(value = "/{palletNo}")
     public AjaxResult getInfo(@PathVariable("palletNo") String palletNo) {
-        BssPalletNumberVo pallet = bssPalletNumberService.selectByPalletNo(palletNo);
+        BssGrPalletVo pallet = bssGrPalletService.selectByPalletNo(palletNo);
         if (pallet == null) {
             // E0016=パレット番号は存在しません。
             return error(MessageUtils.message("E0016", MessageUtils.message("label.palletNo")));
@@ -60,13 +80,13 @@ public class PalletNumberController extends BaseController {
      */
     @Log(title = "パレット番号発番", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody BssPalletNumberBo bo) {
+    public AjaxResult add(@RequestBody BssGrPalletBo bo) {
         AjaxResult validateResult = validatePallet(bo);
         if (validateResult != null) {
             return validateResult;
         }
 
-        int rows = bssPalletNumberService.insertPallet(bo);
+        int rows = bssGrPalletService.insertPallet(bo);
         if (rows == 0) {
             return error(MessageUtils.message("I0002"));
         }
@@ -82,7 +102,7 @@ public class PalletNumberController extends BaseController {
      */
     @Log(title = "パレット情報更新", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody BssPalletNumberBo bo) {
+    public AjaxResult edit(@RequestBody BssGrPalletBo bo) {
         if (StringUtils.isEmpty(bo.getPalletNo()) || bo.getVersion() == null) {
             // 該当データは既に別のユーザーより更新されました。
             return error(MessageUtils.message("E0007"));
@@ -93,7 +113,7 @@ public class PalletNumberController extends BaseController {
             return validateResult;
         }
 
-        int rows = bssPalletNumberService.updatePallet(bo);
+        int rows = bssGrPalletService.updatePallet(bo);
         if (rows == 0) {
             // 該当データは既に別のユーザーより更新されました。
             return error(MessageUtils.message("E0007"));
@@ -102,7 +122,7 @@ public class PalletNumberController extends BaseController {
     }
 
     /**
-     * パレット番号表を印刷済みにする。在庫情報詳細と在庫履歴は登録しない。
+     * パレット番号表を印刷済みにする。
      * 印刷済みの場合は現状のままとする。
      */
     @Log(title = "パレット番号表印刷", businessType = BusinessType.UPDATE)
@@ -112,7 +132,7 @@ public class PalletNumberController extends BaseController {
             return error(MessageUtils.message("E0003", MessageUtils.message("label.palletNo")));
         }
 
-        int rows = bssPalletNumberService.updatePrintedFlg(palletNo);
+        int rows = bssGrPalletService.updatePrintedFlg(palletNo);
         if (rows == 0) {
             // パレット番号は存在しません。
             return error(MessageUtils.message("E0016", MessageUtils.message("label.palletNo")));
@@ -121,7 +141,7 @@ public class PalletNumberController extends BaseController {
     }
 
     /**
-     * パレット情報を論理削除
+     * パレット情報を物理削除
      */
     @Log(title = "パレット情報削除", businessType = BusinessType.DELETE)
     @DeleteMapping("/{palletNo}")
@@ -130,10 +150,10 @@ public class PalletNumberController extends BaseController {
             return error(MessageUtils.message("E0003", MessageUtils.message("label.palletNo")));
         }
 
-        BssPalletNumberEntity entity = new BssPalletNumberEntity();
+        BssGrPalletEntity entity = new BssGrPalletEntity();
         entity.setPalletNo(palletNo);
 
-        int rows = bssPalletNumberService.deletePallet(entity);
+        int rows = bssGrPalletService.deletePallet(entity);
         if (rows == 0) {
             // パレット番号は存在しません。
             return error(MessageUtils.message("E0016", MessageUtils.message("label.palletNo")));
@@ -144,10 +164,10 @@ public class PalletNumberController extends BaseController {
     /**
      * 入力チェックを行う
      *
-     * @param bo パレット番号
+     * @param bo パレット
      * @return エラーがない場合は null
      */
-    private AjaxResult validatePallet(BssPalletNumberBo bo) {
+    private AjaxResult validatePallet(BssGrPalletBo bo) {
         if (StringUtils.isEmpty(bo.getClassification())) {
             // 区分は必須選択項目です。
             return error(MessageUtils.message("E0023", MessageUtils.message("label.classification")));
@@ -159,7 +179,7 @@ public class PalletNumberController extends BaseController {
             return error(MessageUtils.message("E0003", MessageUtils.message("label.loadedItem")));
         }
 
-        for (BssPalletNumberDetailEntity detail : bo.getDetails()) {
+        for (BssGrPalletDetailEntity detail : bo.getDetails()) {
             if (StringUtils.isEmpty(detail.getItemCode())) {
                 return error(MessageUtils.message("E0003", MessageUtils.message("label.partItemCode")));
             }
@@ -180,11 +200,23 @@ public class PalletNumberController extends BaseController {
         if (bo.getMemo1() != null) {
             bo.setMemo1(bo.getMemo1().trim());
         }
-        if (bo.getStoragePeriod() != null) {
-            bo.setStoragePeriod(bo.getStoragePeriod().trim());
+        if (bo.getMemo2() != null) {
+            bo.setMemo2(bo.getMemo2().trim());
         }
-        for (BssPalletNumberDetailEntity detail : bo.getDetails()) {
+        if (bo.getSysMemo() != null) {
+            bo.setSysMemo(bo.getSysMemo().trim());
+        }
+        if (bo.getAssigneeBy() != null) {
+            bo.setAssigneeBy(bo.getAssigneeBy().trim());
+        }
+        if (bo.getFirstOfSeasonFlg() != null) {
+            bo.setFirstOfSeasonFlg(bo.getFirstOfSeasonFlg().trim());
+        }
+        for (BssGrPalletDetailEntity detail : bo.getDetails()) {
             detail.setItemCode(detail.getItemCode().trim());
+            if (detail.getPalletStatus() != null) {
+                detail.setPalletStatus(detail.getPalletStatus().trim());
+            }
         }
         return null;
     }

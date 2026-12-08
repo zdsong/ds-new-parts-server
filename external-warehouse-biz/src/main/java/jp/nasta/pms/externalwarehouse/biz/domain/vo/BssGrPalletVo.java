@@ -1,7 +1,7 @@
 package jp.nasta.pms.externalwarehouse.biz.domain.vo;
 
-import jp.nasta.pms.common.biz.domain.entity.BssPalletNumberDetailEntity;
-import jp.nasta.pms.common.biz.domain.entity.BssPalletNumberEntity;
+import jp.nasta.pms.common.biz.domain.entity.BssGrPalletDetailEntity;
+import jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -9,13 +9,13 @@ import java.io.Serial;
 import java.util.List;
 
 /**
- * パレット番号 表示用情報 (bss_pallet_number)
+ * パレット 表示用情報 (bss_gr_pallet)
  *
  * @author nextosd
  */
 @EqualsAndHashCode(callSuper = true)
 @Data
-public class BssPalletNumberVo extends BssPalletNumberEntity {
+public class BssGrPalletVo extends BssGrPalletEntity {
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -26,7 +26,12 @@ public class BssPalletNumberVo extends BssPalletNumberEntity {
     private String whNm;
 
     /**
+     * 担当者名
+     */
+    private String assigneeNm;
+
+    /**
      * 積載明細
      */
-    private List<BssPalletNumberDetailEntity> details;
+    private List<BssGrPalletDetailEntity> details;
 }

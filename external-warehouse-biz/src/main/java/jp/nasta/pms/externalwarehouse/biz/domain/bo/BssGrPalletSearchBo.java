@@ -6,12 +6,12 @@ import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * パレット番号 検索パラメータ
+ * パレット 検索パラメータ (bss_gr_pallet)
  *
  * @author nextosd
  */
 @Data
-public class BssPalletNumberSearchBo implements Serializable {
+public class BssGrPalletSearchBo implements Serializable {
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -42,11 +42,6 @@ public class BssPalletNumberSearchBo implements Serializable {
     private String itemName;
 
     /**
-     * 保管期間（部分一致）
-     */
-    private String storagePeriod;
-
-    /**
      * 区分
      */
     private String classification;
@@ -55,4 +50,14 @@ public class BssPalletNumberSearchBo implements Serializable {
      * 入庫日（yyyy-MM-dd または yyyy/MM/dd）
      */
     private String inboundDate;
+
+    /**
+     * 初物フラグ（0:通常 / 1:初物）
+     */
+    private String firstOfSeasonFlg;
+
+    /**
+     * パレット状態
+     */
+    private String palletStatus;
 }

@@ -5,18 +5,16 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serial;
-import java.io.Serial;
 import java.math.BigDecimal;
-import jp.nasta.pms.common.annotation.EncryptedField;
 
 /**
- * パレット番号詳細 (bss_pallet_number_detail)
+ * パレット明細 (bss_gr_pallet_detail)
  *
  * @author nextosd
  */
 @EqualsAndHashCode(callSuper = true)
 @Data
-public class BssPalletNumberDetailEntity extends BaseEntity {
+public class BssGrPalletDetailEntity extends BaseEntity {
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -32,6 +30,11 @@ public class BssPalletNumberDetailEntity extends BaseEntity {
     private String palletNo;
 
     /**
+     * 支番
+     */
+    private String palletSubNo;
+
+    /**
      * 品目コード
      */
     private String itemCode;
@@ -40,16 +43,6 @@ public class BssPalletNumberDetailEntity extends BaseEntity {
      * 品目名
      */
     private String itemName;
-
-    /**
-     * 製品群
-     */
-    private String productGroup;
-
-    /**
-     * 手配番号
-     */
-    private String arrangementNo;
 
     /**
      * 保管数
@@ -62,12 +55,12 @@ public class BssPalletNumberDetailEntity extends BaseEntity {
     private BigDecimal storageCapacity;
 
     /**
-     * 保管区分
+     * パレット状態（create:作成 / pa:入庫 / cancel:キャンセル）
      */
-    private String storageType;
+    private String palletStatus;
 
     /**
-     * 使用可否
+     * 使用可否（0:使用可 / 1:使用不可）
      */
     private String usableFlag;
 
@@ -77,13 +70,7 @@ public class BssPalletNumberDetailEntity extends BaseEntity {
     private String remarks;
 
     /**
-     * 削除フラグ
-     */
-    private String deleteFlg;
-
-    /**
      * Version
      */
     private Integer version;
-
 }
