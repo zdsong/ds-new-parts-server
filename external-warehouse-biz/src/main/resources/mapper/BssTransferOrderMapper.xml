@@ -24,25 +24,9 @@
             nullif(o.transfer_ship_date, '') as desiredDate,
             nullif(o.transfer_date, '') as requestDate,
             nullif(trim(o.registered_by), '') as registrar,
-            (
-                select string_agg(distinct nullif(trim(ct.completed_by), ''), ', ')
-                from bss_transfer_detail cd
-                inner join bss_transfer ct
-                    on ct.transfer_no = cd.transfer_no
-                   and ct.delete_flg = '0'
-                where cd.transfer_request_no = o.transfer_request_no
-                  and cd.delete_flg = '0'
-            ) as completer,
+            nullif(trim(o.completed_by), '') as completer,
             nullif(o.registration_date, '') as registeredDate,
-            (
-                select max(nullif(ct.completed_at, ''))
-                from bss_transfer_detail cd
-                inner join bss_transfer ct
-                    on ct.transfer_no = cd.transfer_no
-                   and ct.delete_flg = '0'
-                where cd.transfer_request_no = o.transfer_request_no
-                  and cd.delete_flg = '0'
-            ) as completedDate,
+            nullif(o.completed_at, '') as completedDate,
             nullif(o.memo, '') as memo,
             o.requester_name as requester
         from bss_transfer_order o
@@ -82,27 +66,16 @@
         <if test="registrar != null and registrar != ''">
             and o.registered_by like concat('%', #{registrar}, '%')
         </if>
-        <if test="(completer != null and completer != '') or (completedFrom != null and completedFrom != '') or (completedTo != null and completedTo != '')">
-            and exists (
-                select 1
-                from bss_transfer_detail cd
-                inner join bss_transfer ct
-                    on ct.transfer_no = cd.transfer_no
-                   and ct.delete_flg = '0'
-                where cd.transfer_request_no = o.transfer_request_no
-                  and cd.delete_flg = '0'
-                <if test="completer != null and completer != ''">
-                    and ct.completed_by like concat('%', #{completer}, '%')
-                </if>
-                <if test="completedFrom != null and completedFrom != ''">
-                    and replace(replace(replace(coalesce(ct.completed_at, ''), '/', ''), '-', ''), ' ', '')
-                        &gt;= #{completedFrom}
-                </if>
-                <if test="completedTo != null and completedTo != ''">
-                    and replace(replace(replace(coalesce(ct.completed_at, ''), '/', ''), '-', ''), ' ', '')
-                        &lt;= concat(#{completedTo}, '999999')
-                </if>
-            )
+        <if test="completer != null and completer != ''">
+            and o.completed_by like concat('%', #{completer}, '%')
+        </if>
+        <if test="completedFrom != null and completedFrom != ''">
+            and replace(replace(replace(coalesce(o.completed_at, ''), '/', ''), '-', ''), ' ', '')
+                &gt;= #{completedFrom}
+        </if>
+        <if test="completedTo != null and completedTo != ''">
+            and replace(replace(replace(coalesce(o.completed_at, ''), '/', ''), '-', ''), ' ', '')
+                &lt;= concat(#{completedTo}, '999999')
         </if>
         <if test="registeredFrom != null and registeredFrom != ''">
             and <include refid="dateDigits"><property name="column" value="o.registration_date"/></include>
@@ -446,25 +419,33 @@
           and status = #{fromStatus}
     </update>
 
-    <!-- 出庫後のヘッダ。一部だけ出庫済みなら移動予定、全部出庫済みなら移動完了 -->
+    <!-- 出庫後のヘッダ。一部だけ出庫済みなら移動予定、全部出庫済みなら移動完了にし、完了者と完了日を記録する -->
     <update id="refreshOutboundHeaderStatus">
-        update bss_transfer_order
+        update bss_transfer_order o
         set
             status = case
-                when not exists (
-                    select 1
-                    from bss_transfer_order_detail d
-                    where d.transfer_request_no = #{requestNo}
-                      and d.status &lt;&gt; #{doneStatus}
-                ) then #{doneStatus}
+                when d.remain = 0 then #{doneStatus}
                 else #{partialStatus}
+            end,
+            completed_by = case
+                when d.remain = 0 then #{updateBy}
+                else o.completed_by
+            end,
+            completed_at = case
+                when d.remain = 0 then #{completedAt}
+                else o.completed_at
             end,
             update_time = now(),
             update_by = #{updateBy},
             update_pg_id = #{updatePgId},
-            version = version + 1
-        where transfer_request_no = #{requestNo}
-          and status in (#{openStatus}, #{partialStatus})
+            version = o.version + 1
+        from (
+            select count(*) filter (where status &lt;&gt; #{doneStatus}) as remain
+            from bss_transfer_order_detail
+            where transfer_request_no = #{requestNo}
+        ) d
+        where o.transfer_request_no = #{requestNo}
+          and o.status in (#{openStatus}, #{partialStatus})
     </update>
 
 </mapper>

@@ -162,14 +162,15 @@ public interface BssTransferOrderMapper {
                            @Param("updatePgId") String updatePgId);
 
     /**
-     * 出庫後のヘッダ状況を決める。一部出庫は移動予定、全明細出庫済みは移動完了
+     * 出庫後のヘッダ状況を決める。一部出庫は移動予定、全明細出庫済みは移動完了とし完了者・完了日を記録する
      *
      * @param requestNo 移動依頼番号
      * @param doneStatus 全明細出庫済みの状況
      * @param partialStatus 一部出庫の状況
      * @param openStatus 未出庫の状況
-     * @param updateBy 更新者
+     * @param updateBy 更新者。全明細出庫済みのときは移動完了者にも使う
      * @param updatePgId 更新プログラムＩＤ
+     * @param completedAt 移動完了日。全明細出庫済みのときだけ書き込む
      * @return 更新件数
      */
     int refreshOutboundHeaderStatus(@Param("requestNo") String requestNo,
@@ -177,5 +178,6 @@ public interface BssTransferOrderMapper {
                                     @Param("partialStatus") String partialStatus,
                                     @Param("openStatus") String openStatus,
                                     @Param("updateBy") String updateBy,
-                                    @Param("updatePgId") String updatePgId);
+                                    @Param("updatePgId") String updatePgId,
+                                    @Param("completedAt") String completedAt);
 }

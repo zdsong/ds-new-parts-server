@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -105,6 +106,13 @@ public class BssGrPalletServiceImpl implements IBssGrPalletService {
      */
     @Override
     public List<BssGrPalletVo> selectList(BssGrPalletSearchBo searchBo) {
+        if (searchBo == null) {
+            searchBo = new BssGrPalletSearchBo();
+        }
+        // 状態はカンマ区切りで複数指定できる。未指定のときは絞り込まない
+        if (CollectionUtils.isEmpty(searchBo.getPalletStatuses())) {
+            searchBo.setPalletStatuses(splitCodes(searchBo.getPalletStatus()));
+        }
         List<BssGrPalletVo> palletList = bssGrPalletMapper.selectList(searchBo);
         if (CollectionUtils.isEmpty(palletList)) {
             return palletList;
@@ -450,5 +458,18 @@ public class BssGrPalletServiceImpl implements IBssGrPalletService {
         if (entity.getBarcode() != null) {
             entity.setBarcode(StringUtils.substring(entity.getBarcode(), 0, BARCODE_MAX));
         }
+    }
+
+    /**
+     * カンマ区切りのコードを検索用のリストにする
+     */
+    private List<String> splitCodes(String codes) {
+        if (StringUtils.isEmpty(codes)) {
+            return List.of();
+        }
+        return Arrays.stream(codes.split(","))
+                .map(String::trim)
+                .filter(StringUtils::isNotEmpty)
+                .collect(Collectors.toList());
     }
 }

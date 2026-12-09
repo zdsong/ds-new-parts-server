@@ -149,12 +149,15 @@
                       and pnd.item_name like concat('%', #{itemName}, '%')
                 )
             </if>
-            <if test="palletStatus != null and palletStatus != ''">
+            <if test="palletStatuses != null and palletStatuses.size() > 0">
                 and exists (
                     select 1
                     from bss_gr_pallet_detail pnd
                     where pnd.pallet_no = pn.pallet_no
-                      and pnd.pallet_status = #{palletStatus}
+                      and pnd.pallet_status in
+                    <foreach collection="palletStatuses" item="status" open="(" separator="," close=")">
+                        #{status}
+                    </foreach>
                 )
             </if>
         </where>

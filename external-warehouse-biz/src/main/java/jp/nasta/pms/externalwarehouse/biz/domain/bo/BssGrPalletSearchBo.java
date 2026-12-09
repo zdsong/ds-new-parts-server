@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * パレット 検索パラメータ (bss_gr_pallet)
@@ -57,7 +58,12 @@ public class BssGrPalletSearchBo implements Serializable {
     private String firstOfSeasonFlg;
 
     /**
-     * パレット状態
+     * パレット状態（カンマ区切り。複数指定可）
      */
     private String palletStatus;
+
+    /**
+     * パレット状態（検索用に分解したコード）
+     */
+    private List<String> palletStatuses;
 }

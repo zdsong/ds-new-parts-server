@@ -801,13 +801,14 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
         if (updated == 0) {
             throw new ServiceException(MessageUtils.message("E0007"));
         }
-        // 一部だけ出庫済みならヘッダは移動予定、全部出庫済みなら移動完了
+        // 一部だけ出庫済みならヘッダは移動予定。全部出庫済みなら移動完了にし、完了者と完了日を記録する
+        String completedAt = DateUtils.parseDateToStr(DateUtils.YYYY_MM_DD_HH_MM_SS, now);
         int headerRows = bssTransferOrderMapper.refreshOutboundHeaderStatus(
                 requestNo.trim(),
                 BssTransferStatusEnum.TF_F.getCode(),
                 BssTransferStatusEnum.TF_P.getCode(),
                 BssTransferStatusEnum.TF.getCode(),
-                username, PG_ID_OUTBOUND);
+                username, PG_ID_OUTBOUND, completedAt);
         if (headerRows == 0) {
             throw new ServiceException(MessageUtils.message("E0007"));
         }
