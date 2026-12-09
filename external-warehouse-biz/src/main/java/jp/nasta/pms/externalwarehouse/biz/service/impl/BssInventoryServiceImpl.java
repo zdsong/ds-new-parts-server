@@ -142,7 +142,6 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
         String username = SecurityUtils.getLoginUser().getUsername();
         String operator = StringUtils.substring(username, 0, OPERATOR_MAX);
         String ioOperator = StringUtils.substring(username, 0, IO_OPERATOR_MAX);
-        String zoneCd = resolveZoneCd(pallet);
         // パレット表に保管期間は無いため、在庫履歴の保管期間は空にする
         String storagePeriod = null;
         Map<String, MastItemEntity> itemMap = loadItems(pallet.getDetails());
@@ -151,7 +150,7 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
             BssInventoryInboundLineBo inboundLine = toInboundLine(pallet, line, itemMap);
             String ioDatetime = resolveIoDatetime(line.getInboundDate(), now);
             insertDetail(pallet, inboundLine, now, operator, programId);
-            insertHistory(pallet, inboundLine, zoneCd, ioDatetime, ioOperator, storagePeriod, now, operator, programId);
+            insertHistory(pallet, inboundLine, inboundLine.getZoneCd(), ioDatetime, ioOperator, storagePeriod, now, operator, programId);
         }
     }
 
@@ -189,6 +188,8 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
         inboundLine.setBarcode(line.getBarcode());
         inboundLine.setPalletSubNo(line.getPalletSubNo());
         inboundLine.setInboundDate(line.getInboundDate());
+        inboundLine.setLocCd(line.getLocCd());
+        inboundLine.setZoneCd(resolveZoneCd(pallet.getWhCd(), line.getLocCd(), line.getZoneCd()));
         return inboundLine;
     }
 
@@ -203,7 +204,7 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
         detail.setBarcode(StringUtils.substring(
                 firstNonBlank(line.getBarcode(), pallet.getPalletNo()), 0, BARCODE_MAX));
         detail.setWhCd(pallet.getWhCd());
-        detail.setLocCd(pallet.getLocCd());
+        detail.setLocCd(line.getLocCd());
         detail.setClassification(pallet.getClassification());
         detail.setItemCode(line.getItemCode());
         detail.setItemName(line.getItemName());
@@ -230,7 +231,7 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
         history.setId(IdUtils.nextIdStr());
         history.setWhCd(pallet.getWhCd());
         history.setZoneCd(zoneCd);
-        history.setLocCd(pallet.getLocCd());
+        history.setLocCd(line.getLocCd());
         history.setItemCode(line.getItemCode());
         history.setItemName(line.getItemName());
         history.setUom(line.getUom());
@@ -273,15 +274,15 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
     }
 
     /**
-     * 保管エリアはパレットの値を優先し、未設定ならロケーションマスタから補う
+     * 保管エリアは支番の値を優先し、未設定ならロケーションマスタから補う
      */
-    private String resolveZoneCd(BssGrPalletVo pallet) {
-        String zoneCd = StringUtils.trimToNull(pallet.getZoneCd());
-        if (zoneCd == null && StringUtils.isNotEmpty(pallet.getWhCd()) && StringUtils.isNotEmpty(pallet.getLocCd())) {
-            zoneCd = StringUtils.trimToNull(bssInventoryMapper.selectZoneCd(pallet.getWhCd(), pallet.getLocCd()));
+    private String resolveZoneCd(String whCd, String locCd, String zoneCd) {
+        String zone = StringUtils.trimToNull(zoneCd);
+        if (zone == null && StringUtils.isNotEmpty(whCd) && StringUtils.isNotEmpty(locCd)) {
+            zone = StringUtils.trimToNull(bssInventoryMapper.selectZoneCd(whCd, locCd));
         }
         // 在庫履歴の保管エリアは必須のため、未設定は空文字で登録する
-        return zoneCd == null ? StringUtils.EMPTY : zoneCd;
+        return zone == null ? StringUtils.EMPTY : zone;
     }
 
     /**
@@ -363,6 +364,18 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
             }
         }
         return value;
+    }
+
+    /**
+     * パレット全番号から支番を取り出す
+     */
+    private String palletSubNo(String palletFullNo) {
+        String value = StringUtils.trimToEmpty(palletFullNo);
+        String header = headerPalletNo(value);
+        if (header.equals(value) || !value.startsWith(header + "-")) {
+            return value;
+        }
+        return value.substring(header.length() + 1);
     }
 
     /**
@@ -480,15 +493,16 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
             throw new ServiceException(MessageUtils.message("E0007"));
         }
 
-        // パレット側のロケも同じ場所にする。ヘッダの番号は全番号から支番を外す
-        BssGrPalletEntity pallet = new BssGrPalletEntity();
-        pallet.setPalletNo(headerPalletNo(trimmedPalletNo));
-        pallet.setLocCd(location.getLocCd());
-        pallet.setZoneCd(zoneCd);
-        pallet.setUpdateTime(now);
-        pallet.setUpdateBy(operator);
-        pallet.setUpdatePgId(PG_ID_INTERNAL_MOVE);
-        bssGrPalletMapper.updateLocation(pallet);
+        // 移動した支番の庫区とロケを明細へ残す
+        BssGrPalletDetailEntity palletDetail = new BssGrPalletDetailEntity();
+        palletDetail.setPalletNo(headerPalletNo(trimmedPalletNo));
+        palletDetail.setPalletSubNo(palletSubNo(trimmedPalletNo));
+        palletDetail.setLocCd(location.getLocCd());
+        palletDetail.setZoneCd(historyZone);
+        palletDetail.setUpdateTime(now);
+        palletDetail.setUpdateBy(operator);
+        palletDetail.setUpdatePgId(PG_ID_INTERNAL_MOVE);
+        bssGrPalletMapper.updateDetailPlace(palletDetail);
 
         Map<String, MastItemEntity> itemMap = loadItemsByCodes(rows);
         for (BssInventoryDetailEntity row : rows) {

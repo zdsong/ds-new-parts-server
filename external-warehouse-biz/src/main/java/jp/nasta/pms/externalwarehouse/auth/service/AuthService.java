@@ -140,8 +140,8 @@ public class AuthService {
             throw new ServiceException("トークンの検証に失敗しました。");
         }
 
-        // ログイン成功記録
-        AsyncManager.me().execute(AsyncFactory.recordLogininfor(appConfig.getName(), userDetails.getUserName(), Constants.LOGIN_SUCCESS, MessageUtils.message("I0011")));
+        // 直接ログイン成功。二段階認証は使わないため「ログインしました。」を記録する
+        AsyncManager.me().execute(AsyncFactory.recordLogininfor(appConfig.getName(), userDetails.getUserName(), Constants.LOGIN_SUCCESS, MessageUtils.message("I0008")));
 
         return token;
     }

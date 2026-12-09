@@ -31,4 +31,9 @@ public class BssGrPalletBo extends BssGrPalletEntity {
      * 入庫する支番。ロケ入庫は、この支番だけを入庫する
      */
     private String palletSubNo;
+
+    /**
+     * 入庫時に読み取ったロケ番。支番の明細へ保存する
+     */
+    private String locCd;
 }

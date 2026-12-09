@@ -220,8 +220,6 @@ public class PalletNumberController extends BaseController {
         // 前後の空白を除去して保存する
         bo.setClassification(bo.getClassification().trim());
         bo.setWhCd(bo.getWhCd().trim());
-        // 画面にロケ番が無い場合は空のまま保存する。倉庫の先頭ロケ番などは補わない
-        bo.setLocCd(StringUtils.isEmpty(bo.getLocCd()) ? StringUtils.EMPTY : bo.getLocCd().trim());
         if (bo.getAssigneeBy() != null) {
             bo.setAssigneeBy(bo.getAssigneeBy().trim());
         }

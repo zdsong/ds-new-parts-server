@@ -21,6 +21,11 @@ public class BssGrPalletVo extends BssGrPalletEntity {
     private static final long serialVersionUID = 1L;
 
     /**
+     * 明細のロケ番。複数あるときはカンマ区切り
+     */
+    private String locCd;
+
+    /**
      * 倉庫名称
      */
     private String whNm;

@@ -58,4 +58,14 @@ public class BssInventoryInboundLineBo {
      * 支番の入庫日
      */
     private String inboundDate;
+
+    /**
+     * 支番の保管エリア
+     */
+    private String zoneCd;
+
+    /**
+     * 支番のロケ番
+     */
+    private String locCd;
 }

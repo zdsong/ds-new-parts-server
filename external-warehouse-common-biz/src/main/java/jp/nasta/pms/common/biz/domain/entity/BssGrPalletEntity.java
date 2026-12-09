@@ -39,16 +39,6 @@ public class BssGrPalletEntity extends BaseEntity {
     private String whCd;
 
     /**
-     * 保管エリアコード
-     */
-    private String zoneCd;
-
-    /**
-     * ロケコード
-     */
-    private String locCd;
-
-    /**
      * 担当者
      */
     private String assigneeBy;

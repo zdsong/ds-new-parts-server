@@ -161,18 +161,10 @@ public interface BssGrPalletMapper {
                                         @Param("itemCode") String itemCode);
 
     /**
-     * 庫内移動でパレットのロケを更新する。入庫日は変えない
+     * 対象支番の庫区とロケを更新する
      *
-     * @param entity パレット（palletNo、locCd、zoneCd と更新項目）
+     * @param detail 支番（palletNo、palletSubNo、locCd、zoneCd と更新項目）
      * @return 更新件数
      */
-    int updateLocation(BssGrPalletEntity entity);
-
-    /**
-     * 入庫したロケをパレットへ反映する。入庫日は明細に書く
-     *
-     * @param entity パレット（palletNo、locCd、zoneCd と更新項目）
-     * @return 更新件数
-     */
-    int updateInboundPlace(BssGrPalletEntity entity);
+    int updateDetailPlace(BssGrPalletDetailEntity detail);
 }

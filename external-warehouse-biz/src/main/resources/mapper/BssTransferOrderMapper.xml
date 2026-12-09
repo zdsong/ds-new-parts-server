@@ -366,7 +366,7 @@
         select
             o.transfer_request_no as requestNo,
             d.detail_no as detailNo,
-            coalesce(nullif(inv.loc_cd, ''), nullif(p.loc_cd, ''), '') as location,
+            coalesce(nullif(inv.loc_cd, ''), nullif(pd.loc_cd, ''), '') as location,
             d.pallet_full_no as palletNo,
             d.item_code as itemCode,
             d.item_name as itemName,
@@ -393,7 +393,8 @@
                 first_of_season_flg,
                 sys_memo,
                 memo1,
-                memo2
+                memo2,
+                loc_cd
             from bss_gr_pallet_detail
             where pallet_no || '-' || lpad(coalesce(substring(pallet_sub_no from '[0-9]+'), '1'), 2, '0') = d.pallet_full_no
               and item_code = d.item_code

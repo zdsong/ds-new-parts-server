@@ -35,6 +35,16 @@ public class BssGrPalletDetailEntity extends BaseEntity {
     private String palletSubNo;
 
     /**
+     * 保管エリア。支番ごとに持つ
+     */
+    private String zoneCd;
+
+    /**
+     * ロケ番。支番ごとに持つ
+     */
+    private String locCd;
+
+    /**
      * 品目コード
      */
     private String itemCode;

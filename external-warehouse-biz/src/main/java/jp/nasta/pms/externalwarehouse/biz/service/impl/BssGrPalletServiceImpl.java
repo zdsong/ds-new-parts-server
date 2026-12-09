@@ -431,21 +431,16 @@ public class BssGrPalletServiceImpl implements IBssGrPalletService {
             throw new ServiceException(MessageUtils.message("E0074", palletStatusLabel(List.of(target))));
         }
 
-        // 入庫したロケはパレットへ、入庫日はこの支番の明細へ残す
+        // 入庫した庫区とロケは、この支番の明細へ残す
         String zoneCd = location.getZoneCd() == null ? StringUtils.EMPTY : location.getZoneCd();
-        BssGrPalletEntity header = new BssGrPalletEntity();
-        header.setPalletNo(pallet.getPalletNo());
-        header.setLocCd(location.getLocCd());
-        header.setZoneCd(zoneCd);
-        header.setUpdateTime(now);
-        header.setUpdateBy(username);
-        header.setUpdatePgId(PG_ID_INBOUND);
-        bssGrPalletMapper.updateInboundPlace(header);
-
         target.setPalletStatus(PALLET_STATUS_PA);
         target.setInboundDate(inboundDate);
-        pallet.setLocCd(location.getLocCd());
-        pallet.setZoneCd(zoneCd);
+        target.setLocCd(location.getLocCd());
+        target.setZoneCd(zoneCd);
+        target.setUpdateTime(now);
+        target.setUpdateBy(username);
+        target.setUpdatePgId(PG_ID_INBOUND);
+        bssGrPalletMapper.updateDetailPlace(target);
         pallet.setDetails(List.of(target));
         bssInventoryService.registerInboundFromPallet(pallet, PG_ID_INBOUND);
     }
@@ -525,9 +520,6 @@ public class BssGrPalletServiceImpl implements IBssGrPalletService {
      * @param entity パレット
      */
     private void normalizeHeader(BssGrPalletEntity entity) {
-        if (entity.getLocCd() == null) {
-            entity.setLocCd(StringUtils.EMPTY);
-        }
         if (entity.getAssigneeBy() != null) {
             entity.setAssigneeBy(StringUtils.substring(entity.getAssigneeBy().trim(), 0, ASSIGNEE_MAX));
         }

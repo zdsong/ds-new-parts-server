@@ -10,7 +10,6 @@
         <result property="palletNo" column="pallet_no"/>
         <result property="classification" column="classification"/>
         <result property="whCd" column="wh_cd"/>
-        <result property="zoneCd" column="zone_cd"/>
         <result property="locCd" column="loc_cd"/>
         <result property="assigneeBy" column="assignee_by"/>
         <result property="assigneeNm" column="assignee_nm"/>
@@ -29,6 +28,8 @@
         <id property="id" column="id"/>
         <result property="palletNo" column="pallet_no"/>
         <result property="palletSubNo" column="pallet_sub_no"/>
+        <result property="zoneCd" column="zone_cd"/>
+        <result property="locCd" column="loc_cd"/>
         <result property="itemCode" column="item_code"/>
         <result property="itemName" column="item_name"/>
         <result property="storageQty" column="storage_qty"/>
@@ -58,8 +59,11 @@
             pn.pallet_no,
             pn.classification,
             pn.wh_cd,
-            pn.zone_cd,
-            pn.loc_cd,
+            (
+                select string_agg(distinct nullif(pnd.loc_cd, ''), ', ' order by nullif(pnd.loc_cd, ''))
+                from bss_gr_pallet_detail pnd
+                where pnd.pallet_no = pn.pallet_no
+            ) as loc_cd,
             pn.assignee_by,
             coalesce(nullif(su.nick_name, ''), pn.assignee_by) as assignee_nm,
             pn.create_time,
@@ -84,6 +88,8 @@
             pnd.id,
             pnd.pallet_no,
             pnd.pallet_sub_no,
+            pnd.zone_cd,
+            pnd.loc_cd,
             pnd.item_code,
             pnd.item_name,
             pnd.storage_qty,
@@ -116,7 +122,12 @@
                 and pn.wh_cd = #{whCd}
             </if>
             <if test="locCd != null and locCd != ''">
-                and pn.loc_cd like concat('%', #{locCd}, '%')
+                and exists (
+                    select 1
+                    from bss_gr_pallet_detail pnd
+                    where pnd.pallet_no = pn.pallet_no
+                      and pnd.loc_cd like concat('%', #{locCd}, '%')
+                )
             </if>
             <if test="palletNo != null and palletNo != ''">
                 and pn.pallet_no like concat('%', #{palletNo}, '%')
@@ -203,8 +214,6 @@
             pallet_no,
             classification,
             wh_cd,
-            zone_cd,
-            loc_cd,
             assignee_by,
             create_time,
             create_by,
@@ -220,8 +229,6 @@
             #{palletNo},
             #{classification},
             #{whCd},
-            #{zoneCd,jdbcType=VARCHAR},
-            #{locCd},
             #{assigneeBy,jdbcType=VARCHAR},
             #{createTime},
             #{createBy},
@@ -239,8 +246,6 @@
         set
             classification = #{classification},
             wh_cd = #{whCd},
-            zone_cd = #{zoneCd,jdbcType=VARCHAR},
-            loc_cd = #{locCd},
             assignee_by = #{assigneeBy,jdbcType=VARCHAR},
             update_time = #{updateTime},
             update_by = #{updateBy},
@@ -263,6 +268,8 @@
             id,
             pallet_no,
             pallet_sub_no,
+            zone_cd,
+            loc_cd,
             item_code,
             item_name,
             storage_qty,
@@ -289,6 +296,8 @@
             #{id},
             #{palletNo},
             #{palletSubNo},
+            #{zoneCd,jdbcType=VARCHAR},
+            #{locCd,jdbcType=VARCHAR},
             #{itemCode},
             #{itemName,jdbcType=VARCHAR},
             #{storageQty},
@@ -380,30 +389,18 @@
         limit 1
     </select>
 
-    <!-- 庫内移動でパレットのロケだけを変える。入庫日は明細に残す -->
-    <update id="updateLocation" parameterType="jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity">
-        update bss_gr_pallet
+    <!-- 入庫・庫内移動で、対象支番の庫区とロケを更新する -->
+    <update id="updateDetailPlace" parameterType="jp.nasta.pms.common.biz.domain.entity.BssGrPalletDetailEntity">
+        update bss_gr_pallet_detail
         set
-            loc_cd = #{locCd},
+            loc_cd = #{locCd,jdbcType=VARCHAR},
             zone_cd = #{zoneCd,jdbcType=VARCHAR},
             update_time = #{updateTime},
             update_by = #{updateBy},
             update_pg_id = #{updatePgId},
             version = version + 1
         where pallet_no = #{palletNo}
-    </update>
-
-    <!-- 入庫したロケをパレットへ反映する。入庫日は明細に書く -->
-    <update id="updateInboundPlace" parameterType="jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity">
-        update bss_gr_pallet
-        set
-            loc_cd = #{locCd},
-            zone_cd = #{zoneCd,jdbcType=VARCHAR},
-            update_time = #{updateTime},
-            update_by = #{updateBy},
-            update_pg_id = #{updatePgId},
-            version = version + 1
-        where pallet_no = #{palletNo}
+          and pallet_sub_no = #{palletSubNo}
     </update>
 
 </mapper>
