@@ -60,9 +60,14 @@ public class BssInventoryHistoryEntity extends BaseEntity {
     private String uom;
 
     /**
-     * パレット番号
+     * パレット全番号（パレット番号-支番）
      */
     private String palletNo;
+
+    /**
+     * 支番のバーコード
+     */
+    private String barcode;
 
     /**
      * ステータス

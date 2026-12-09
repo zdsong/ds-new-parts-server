@@ -11,6 +11,7 @@ import jp.nasta.pms.common.biz.enums.BssInventoryHistStatusEnum;
 import jp.nasta.pms.common.biz.enums.BssInventoryLastStatusEnum;
 import jp.nasta.pms.common.biz.enums.BssInventoryStatusEnum;
 import jp.nasta.pms.common.biz.enums.ExternalWarehousePgIdEnum;
+import jp.nasta.pms.common.biz.service.IExternalWarehouseCommonService;
 import jp.nasta.pms.common.biz.utils.EntityAuditHelper;
 import jp.nasta.pms.common.exception.ServiceException;
 import jp.nasta.pms.common.utils.DateUtils;
@@ -111,6 +112,9 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
     @Autowired
     private IMastLocationService mastLocationService;
 
+    @Autowired
+    private IExternalWarehouseCommonService externalWarehouseCommonService;
+
     /**
      * パレット番号表の初回印刷に合わせて、在庫情報詳細と在庫履歴を登録する
      *
@@ -139,13 +143,13 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
         String operator = StringUtils.substring(username, 0, OPERATOR_MAX);
         String ioOperator = StringUtils.substring(username, 0, IO_OPERATOR_MAX);
         String zoneCd = resolveZoneCd(pallet);
-        String ioDatetime = resolveIoDatetime(pallet.getInboundDate(), now);
         // パレット表に保管期間は無いため、在庫履歴の保管期間は空にする
         String storagePeriod = null;
         Map<String, MastItemEntity> itemMap = loadItems(pallet.getDetails());
 
         for (BssGrPalletDetailEntity line : pallet.getDetails()) {
             BssInventoryInboundLineBo inboundLine = toInboundLine(pallet, line, itemMap);
+            String ioDatetime = resolveIoDatetime(line.getInboundDate(), now);
             insertDetail(pallet, inboundLine, now, operator, programId);
             insertHistory(pallet, inboundLine, zoneCd, ioDatetime, ioOperator, storagePeriod, now, operator, programId);
         }
@@ -181,7 +185,10 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
         inboundLine.setItemName(StringUtils.substring(itemName, 0, ITEM_NAME_MAX));
         inboundLine.setUom(StringUtils.substring(StringUtils.trimToNull(masterUom), 0, UOM_MAX));
         inboundLine.setQty(line.getStorageQty());
-        inboundLine.setRemarks(StringUtils.substring(firstNonBlank(line.getRemarks(), pallet.getMemo1()), 0, REMARKS_MAX));
+        inboundLine.setRemarks(StringUtils.substring(line.getMemo1(), 0, REMARKS_MAX));
+        inboundLine.setBarcode(line.getBarcode());
+        inboundLine.setPalletSubNo(line.getPalletSubNo());
+        inboundLine.setInboundDate(line.getInboundDate());
         return inboundLine;
     }
 
@@ -191,8 +198,10 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
     private void insertDetail(BssGrPalletVo pallet, BssInventoryInboundLineBo line, Date now, String operator, String pgId) {
         BssInventoryDetailEntity detail = new BssInventoryDetailEntity();
         detail.setId(IdUtils.nextIdStr());
-        detail.setPalletNo(pallet.getPalletNo());
-        detail.setBarcode(resolveBarcode(pallet));
+        // 在庫にはパレット番号と支番を繋いだ全番号を残す
+        detail.setPalletNo(palletFullNo(pallet, line));
+        detail.setBarcode(StringUtils.substring(
+                firstNonBlank(line.getBarcode(), pallet.getPalletNo()), 0, BARCODE_MAX));
         detail.setWhCd(pallet.getWhCd());
         detail.setLocCd(pallet.getLocCd());
         detail.setClassification(pallet.getClassification());
@@ -202,7 +211,8 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
         detail.setAllocationQty(BigDecimal.ZERO);
         detail.setStatus(BssInventoryStatusEnum.PA.getCode());
         // 入庫日時と入庫担当者は、在庫明細に残す
-        detail.setInDatetime(StringUtils.substring(resolveIoDatetime(pallet.getInboundDate(), now), 0, IO_DATETIME_MAX));
+        detail.setInDatetime(StringUtils.substring(
+                resolveIoDatetime(line.getInboundDate(), now), 0, IO_DATETIME_MAX));
         detail.setInOperator(operator);
         detail.setLastStatus(BssInventoryLastStatusEnum.PO_INED.getCode());
         detail.setRemarks(line.getRemarks());
@@ -224,7 +234,8 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
         history.setItemCode(line.getItemCode());
         history.setItemName(line.getItemName());
         history.setUom(line.getUom());
-        history.setPalletNo(pallet.getPalletNo());
+        history.setPalletNo(palletFullNo(pallet, line));
+        history.setBarcode(StringUtils.substring(line.getBarcode(), 0, BARCODE_MAX));
         history.setStatus(BssInventoryHistStatusEnum.IN.getCode());
         // パレット入庫の注文タイプ
         history.setOrderType(BssInvOrderTypeEnum.GR_PET.getCode());
@@ -321,6 +332,78 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
             throw new ServiceException(MessageUtils.message("E0003",
                     MessageUtils.message("label.palletNo")));
         }
+        // スキャンはバーコードだけで在庫を引く
+        List<BssInventoryDetailEntity> rows = bssInventoryMapper.selectPaDetailsByBarcode(
+                trimmed, BssInventoryStatusEnum.PA.getCode());
+        if (CollectionUtils.isEmpty(rows)) {
+            throw new ServiceException(MessageUtils.message("E0016",
+                    MessageUtils.message("label.inventoryInfo")));
+        }
+        BssInventoryDetailEntity matched = rows.get(0);
+        for (BssInventoryDetailEntity row : rows) {
+            if (trimmed.equals(StringUtils.trimToEmpty(row.getBarcode()))) {
+                matched = row;
+                break;
+            }
+        }
+        // バーコードを読んだときも、画面へ返すパレット番号は全番号にする
+        matched.setPalletNo(displayPalletFullNo(trimmed, matched));
+        return matched;
+    }
+
+    /**
+     * パレット全番号から、ヘッダのパレット番号を取り出す
+     */
+    private String headerPalletNo(String palletFullNo) {
+        String value = StringUtils.trimToEmpty(palletFullNo);
+        if (value.matches(".*-\\d{2}$")) {
+            String header = value.replaceFirst("-\\d{2}$", "");
+            if (bssGrPalletMapper.countByPalletNo(header) > 0) {
+                return header;
+            }
+        }
+        return value;
+    }
+
+    /**
+     * 在庫画面に出すパレット番号。支番が分かるときは全番号にする
+     */
+    private String displayPalletFullNo(String scanned, BssInventoryDetailEntity row) {
+        String stored = StringUtils.trimToEmpty(row.getPalletNo());
+        String header = bssGrPalletMapper.selectPalletNoByBarcode(scanned);
+        if (StringUtils.isEmpty(header) && stored.matches(".*-\\d{3}$")) {
+            header = stored;
+        }
+        if (StringUtils.isEmpty(header) && scanned.matches(".*-\\d{2}$")) {
+            String candidate = scanned.replaceFirst("-\\d{2}$", "");
+            if (bssGrPalletMapper.countByPalletNo(candidate) > 0) {
+                header = candidate;
+            }
+        }
+        if (StringUtils.isNotEmpty(header)) {
+            List<BssGrPalletDetailEntity> details = bssGrPalletMapper.selectDetailsByPalletNos(List.of(header));
+            if (details != null) {
+                for (BssGrPalletDetailEntity detail : details) {
+                    String fullNo = externalWarehouseCommonService.formatPalletFullNo(header, detail.getPalletSubNo());
+                    if (scanned.equals(StringUtils.trimToEmpty(detail.getBarcode())) || scanned.equals(fullNo)
+                            || stored.equals(fullNo)) {
+                        return fullNo;
+                    }
+                }
+            }
+        }
+        return stored;
+    }
+
+    /**
+     * パレット全番号で在庫中の明細を返す
+     */
+    private BssInventoryDetailEntity selectStockByPalletFullNo(String palletNo) {
+        String trimmed = StringUtils.trim(palletNo);
+        if (StringUtils.isEmpty(trimmed)) {
+            throw new ServiceException(MessageUtils.message("E0003",
+                    MessageUtils.message("label.palletNo")));
+        }
         List<BssInventoryDetailEntity> rows = bssInventoryMapper.selectPaDetailsByPalletNo(
                 trimmed, BssInventoryStatusEnum.PA.getCode());
         if (CollectionUtils.isEmpty(rows)) {
@@ -335,7 +418,8 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
      */
     @Override
     public MastLocationEntity selectStockByPalletLocation(String palletNo, String locCd) {
-        BssInventoryDetailEntity stock = selectStockByPallet(palletNo);
+        // 画面に出ているパレット全番号で在庫を引く。スキャン時のバーコード検索とは分ける
+        BssInventoryDetailEntity stock = selectStockByPalletFullNo(palletNo);
         // 先にロケーションマスタへ存在するか確認する
         List<MastLocationEntity> locations = mastLocationService.selectExistingLocations(locCd);
         String scanned = StringUtils.trim(locCd);
@@ -396,9 +480,9 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
             throw new ServiceException(MessageUtils.message("E0007"));
         }
 
-        // パレット側のロケも同じ場所にする。入庫日は変えない
+        // パレット側のロケも同じ場所にする。ヘッダの番号は全番号から支番を外す
         BssGrPalletEntity pallet = new BssGrPalletEntity();
-        pallet.setPalletNo(trimmedPalletNo);
+        pallet.setPalletNo(headerPalletNo(trimmedPalletNo));
         pallet.setLocCd(location.getLocCd());
         pallet.setZoneCd(zoneCd);
         pallet.setUpdateTime(now);
@@ -431,6 +515,7 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
         history.setItemName(StringUtils.substring(itemName, 0, ITEM_NAME_MAX));
         history.setUom(StringUtils.substring(StringUtils.trimToNull(uom), 0, UOM_MAX));
         history.setPalletNo(row.getPalletNo());
+        history.setBarcode(row.getBarcode());
         history.setStatus(BssInventoryHistStatusEnum.TF.getCode());
         history.setStorageQty(row.getQty() == null ? BigDecimal.ZERO : row.getQty());
         history.setUsedQty(BigDecimal.ZERO);
@@ -441,6 +526,13 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
         history.setVersion(INITIAL_VERSION);
         EntityAuditHelper.fillForInsert(history, now, operator, PG_ID_INTERNAL_MOVE);
         bssInventoryMapper.insertHistory(history);
+    }
+
+    /**
+     * 入庫する支番のパレット全番号を作る
+     */
+    private String palletFullNo(BssGrPalletVo pallet, BssInventoryInboundLineBo line) {
+        return externalWarehouseCommonService.formatPalletFullNo(pallet.getPalletNo(), line.getPalletSubNo());
     }
 
     /**
@@ -538,14 +630,6 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
             group.getItems().add(item);
         }
         return new ArrayList<>(groups.values());
-    }
-
-    /**
-     * バーコードはパレット番号表の値を使い、未設定ならパレット番号とする
-     */
-    private String resolveBarcode(BssGrPalletVo pallet) {
-        String barcode = firstNonBlank(pallet.getBarcode(), pallet.getPalletNo());
-        return StringUtils.substring(barcode, 0, BARCODE_MAX);
     }
 
     /**

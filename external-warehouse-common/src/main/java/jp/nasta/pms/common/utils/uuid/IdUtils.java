@@ -44,4 +44,13 @@ public class IdUtils {
             return prefix.concat(String.valueOf(SNOWFLAKE_ID_WORKER.nextId()));
         }
     }
+
+    /**
+     * 明細バーコードを採番する。13桁の数字で、同じ値は繰り返さない。
+     *
+     * @return 13桁のバーコード
+     */
+    public static String nextBarcode13() {
+        return SNOWFLAKE_ID_WORKER.nextBarcode13();
+    }
 }

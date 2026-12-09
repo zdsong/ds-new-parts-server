@@ -57,4 +57,13 @@ public interface IExternalWarehouseCommonService {
      * @return パレット番号
      */
     public String generatePalletNo(String classification);
+
+    /**
+     * パレット番号と支番から、印刷と同じパレット全番号を作る（例: B261124-001-01）
+     *
+     * @param palletNo    パレット番号
+     * @param palletSubNo 支番
+     * @return パレット全番号
+     */
+    public String formatPalletFullNo(String palletNo, String palletSubNo);
 }

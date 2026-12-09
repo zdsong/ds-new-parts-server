@@ -65,6 +65,32 @@ public class SnowflakeIdWorker {
     private final long machineId;
 
     /**
+     * 13桁バーコードの起点（2025-01-01 00:00:00 UTC）
+     */
+    private static final long BARCODE_EPOCH_SEC = 1735689600L;
+
+    /**
+     * 13桁に収めるビット。秒(32) + マシン(5) + 秒内連番(6) = 43ビット
+     */
+    private static final long BARCODE_TIME_BITS = 32L;
+
+    private static final long BARCODE_MACHINE_BITS = 5L;
+
+    private static final long BARCODE_SEQ_BITS = 6L;
+
+    private static final long BARCODE_SEQ_MASK = (1L << BARCODE_SEQ_BITS) - 1L;
+
+    /**
+     * バーコード用の秒内連番
+     */
+    private final AtomicLong barcodeSequence = new AtomicLong(0L);
+
+    /**
+     * バーコードを最後に採った秒
+     */
+    private final AtomicLong barcodeLastSec = new AtomicLong(-1L);
+
+    /**
      * コンストラクタ、マシンIDを初期化します。
      * マシンIDが最大マシンIDを超えるか0未満の場合、IllegalArgumentException例外をスローします。
      */
@@ -105,6 +131,51 @@ public class SnowflakeIdWorker {
         return ((currStmp - START_STMP) << TIMESTAMP_LEFT)
                 | (machineId << MACHINE_LEFT)
                 | sequence.get();
+    }
+
+    /**
+     * 明細バーコード用の13桁数字を採番する。
+     * 通常の雪花IDは13桁に収まらないため、秒・マシン・秒内連番を43ビットに縮めてゼロ埋めする。
+     *
+     * @return 13桁の数字
+     */
+    public synchronized String nextBarcode13() {
+        long sec = System.currentTimeMillis() / 1000L;
+        if (sec < barcodeLastSec.get()) {
+            while (sec <= barcodeLastSec.get()) {
+                sec = System.currentTimeMillis() / 1000L;
+            }
+        }
+        long seq;
+        if (sec == barcodeLastSec.get()) {
+            seq = barcodeSequence.incrementAndGet() & BARCODE_SEQ_MASK;
+            if (seq == 0L) {
+                long next = barcodeLastSec.get() + 1L;
+                while (System.currentTimeMillis() / 1000L < next) {
+                    // 同じ秒の連番を使い切ったので、次の秒まで待つ
+                }
+                sec = next;
+                barcodeSequence.set(0L);
+                seq = 0L;
+            }
+        } else {
+            barcodeSequence.set(0L);
+            seq = 0L;
+        }
+        barcodeLastSec.set(sec);
+
+        long delta = sec - BARCODE_EPOCH_SEC;
+        if (delta < 0L) {
+            delta = 0L;
+        }
+        if (delta >= (1L << BARCODE_TIME_BITS)) {
+            throw new IllegalStateException("barcode time overflow");
+        }
+        long machine = machineId & ((1L << BARCODE_MACHINE_BITS) - 1L);
+        long id = (delta << (BARCODE_MACHINE_BITS + BARCODE_SEQ_BITS))
+                | (machine << BARCODE_SEQ_BITS)
+                | seq;
+        return String.format("%013d", id);
     }
 
     /**

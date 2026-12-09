@@ -25,7 +25,7 @@ public class BssInventoryDetailEntity extends BaseEntity {
     private String id;
 
     /**
-     * パレット番号
+     * パレット全番号（パレット番号-支番）
      */
     private String palletNo;
 

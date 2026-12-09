@@ -31,7 +31,7 @@
         insert into bss_inventory_detail
         (
             id,
-            pallet_no,
+            pallet_full_no,
             barcode,
             wh_cd,
             loc_cd,
@@ -80,7 +80,8 @@
             item_code,
             item_name,
             uom,
-            pallet_no,
+            pallet_full_no,
+            barcode,
             status,
             storage_qty,
             used_qty,
@@ -106,6 +107,7 @@
             #{itemName},
             #{uom,jdbcType=VARCHAR},
             #{palletNo},
+            #{barcode,jdbcType=VARCHAR},
             #{status},
             #{storageQty},
             #{usedQty,jdbcType=NUMERIC},
@@ -158,7 +160,7 @@
     <select id="selectDetailById" resultType="jp.nasta.pms.common.biz.domain.entity.BssInventoryDetailEntity">
         select
             id,
-            pallet_no as palletNo,
+            pallet_full_no as palletNo,
             barcode,
             wh_cd as whCd,
             loc_cd as locCd,
@@ -181,7 +183,7 @@
             resultType="jp.nasta.pms.common.biz.domain.entity.BssInventoryDetailEntity">
         select
             id,
-            pallet_no as palletNo,
+            pallet_full_no as palletNo,
             barcode,
             wh_cd as whCd,
             loc_cd as locCd,
@@ -195,7 +197,31 @@
             remarks,
             version
         from bss_inventory_detail
-        where pallet_no = #{palletNo}
+        where pallet_full_no = #{palletNo}
+          and status = #{status}
+        order by item_code, id
+    </select>
+
+    <!-- スキャンしたバーコードの在庫中明細 -->
+    <select id="selectPaDetailsByBarcode"
+            resultType="jp.nasta.pms.common.biz.domain.entity.BssInventoryDetailEntity">
+        select
+            id,
+            pallet_full_no as palletNo,
+            barcode,
+            wh_cd as whCd,
+            loc_cd as locCd,
+            classification,
+            item_code as itemCode,
+            item_name as itemName,
+            qty,
+            allocation_qty as allocationQty,
+            status,
+            last_status as lastStatus,
+            remarks,
+            version
+        from bss_inventory_detail
+        where barcode = #{barcode}
           and status = #{status}
         order by item_code, id
     </select>
@@ -247,7 +273,7 @@
             resultType="jp.nasta.pms.common.biz.domain.entity.BssInventoryDetailEntity">
         select
             id,
-            pallet_no as palletNo,
+            pallet_full_no as palletNo,
             barcode,
             wh_cd as whCd,
             loc_cd as locCd,
@@ -261,8 +287,8 @@
             remarks,
             version
         from bss_inventory_detail
-        where pallet_no = #{palletNo}
-          and item_code = #{itemCode}
+        where item_code = #{itemCode}
+          and pallet_full_no = #{palletNo}
         order by id
         limit 1
     </select>
@@ -290,7 +316,7 @@
             update_by = #{updateBy},
             update_pg_id = #{updatePgId},
             version = version + 1
-        where pallet_no = #{palletNo}
+        where pallet_full_no = #{palletNo}
           and status = #{status}
     </update>
 
@@ -332,7 +358,7 @@
             h.item_code as itemCode,
             h.item_name as itemName,
             h.uom as uom,
-            h.pallet_no as palletNo,
+            h.pallet_full_no as palletNo,
             h.status as status,
             h.storage_qty as storageQty,
             h.used_qty as usedQty,
@@ -390,7 +416,7 @@
     <!-- 移動完了で登録した移動先在庫を削除する -->
     <delete id="deleteReceivedInventoryForCancel">
         delete from bss_inventory_detail
-        where pallet_no = #{palletNo}
+        where pallet_full_no = #{palletNo}
           and item_code = #{itemCode}
           and create_pg_id = #{createPgId}
           and last_status = #{lastStatus}
@@ -476,15 +502,15 @@
             resultType="jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryPalletVo">
         select
             cast(d.id as varchar) as id,
-            d.pallet_no as palletNo,
+            d.pallet_full_no as palletNo,
             coalesce(nullif(mw.wh_nm, ''), d.wh_cd) as warehouse,
             coalesce(nullif(st.dict_label, ''), pnd.pallet_status) as storageType,
             d.qty as quantity,
             coalesce(nullif(uf.dict_label, ''), pnd.usable_flag) as usable,
-            pnd.remarks as remark
+            pnd.memo1 as remark
         from bss_inventory_detail d
         left join bss_gr_pallet_detail pnd
-            on pnd.pallet_no = d.pallet_no
+            on pnd.pallet_no || '-' || lpad(coalesce(substring(pnd.pallet_sub_no from '[0-9]+'), '1'), 2, '0') = d.pallet_full_no
            and pnd.item_code = d.item_code
         left join mast_warehouse mw
             on mw.wh_cd = d.wh_cd
@@ -495,7 +521,7 @@
             on uf.dict_type = 'sys_usable_flag'
            and uf.dict_value = pnd.usable_flag
         where d.item_code = #{itemCode}
-        order by d.pallet_no
+        order by d.pallet_full_no
     </select>
 
     <!-- 品目の移動履歴。日時3列は文字列。破棄数の列は履歴表に無い -->
@@ -503,7 +529,7 @@
             resultType="jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryHistoryFlatVo">
         select
             cast(h.id as varchar) as id,
-            h.pallet_no as palletNo,
+            h.pallet_full_no as palletNo,
             null as storagePeriod,
             concat(coalesce(nullif(mw.wh_nm, ''), h.wh_cd), ' ', h.loc_cd) as place,
             coalesce(nullif(ot.dict_label, ''), h.order_type) as orderType,
@@ -530,7 +556,7 @@
         left join sys_user su
             on su.user_name = h.update_by
         where h.item_code = #{itemCode}
-        order by h.pallet_no, h.update_time
+        order by h.pallet_full_no, h.update_time
     </select>
 
     <!-- ロケ番の最新更新 -->
@@ -557,7 +583,7 @@
             resultType="jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryLocationFlatVo">
         select
             cast(d.id as varchar) as id,
-            d.pallet_no as palletNo,
+            d.pallet_full_no as palletNo,
             null as storagePeriod,
             d.item_code as itemCode,
             d.item_name as itemName,
@@ -566,7 +592,7 @@
             coalesce(nullif(uf.dict_label, ''), pnd.usable_flag) as usable
         from bss_inventory_detail d
         left join bss_gr_pallet_detail pnd
-            on pnd.pallet_no = d.pallet_no
+            on pnd.pallet_no || '-' || lpad(coalesce(substring(pnd.pallet_sub_no from '[0-9]+'), '1'), 2, '0') = d.pallet_full_no
            and pnd.item_code = d.item_code
         left join sys_dict_data st
             on st.dict_type = 'bss_pallet_status'
@@ -576,7 +602,7 @@
            and uf.dict_value = pnd.usable_flag
         where d.wh_cd = #{whCd}
           and d.loc_cd = #{locCd}
-        order by d.pallet_no, d.item_code
+        order by d.pallet_full_no, d.item_code
     </select>
 
 </mapper>

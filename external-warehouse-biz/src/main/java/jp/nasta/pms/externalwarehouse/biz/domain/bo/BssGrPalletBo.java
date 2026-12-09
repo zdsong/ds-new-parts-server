@@ -26,4 +26,9 @@ public class BssGrPalletBo extends BssGrPalletEntity {
      * 積載明細
      */
     private List<BssGrPalletDetailEntity> details;
+
+    /**
+     * 入庫する支番。ロケ入庫は、この支番だけを入庫する
+     */
+    private String palletSubNo;
 }

@@ -253,7 +253,7 @@
         from bss_inventory_history h
         where h.transfer_no = #{transferNo}
           and h.item_code = #{itemCode}
-          and h.pallet_no = #{palletNo}
+          and h.pallet_full_no = #{palletNo}
         order by h.create_time desc
         limit 1
     </select>
@@ -369,7 +369,8 @@
             d.storage_qty as storageQty,
             d.used_qty as usedQty,
             d.moved_qty as movedQty,
-            d.pallet_no as palletNo
+            d.pallet_full_no as palletNo,
+            d.barcode as barcode
         from bss_transfer_order_detail d
         where d.transfer_request_no = #{requestNo}
           and d.detail_no = #{detailNo}

@@ -1,10 +1,12 @@
 package jp.nasta.pms.externalwarehouse.biz.service.impl;
 
+import jp.nasta.pms.common.biz.domain.entity.BssGrPalletDetailEntity;
 import jp.nasta.pms.common.biz.domain.entity.BssInventoryDetailEntity;
 import jp.nasta.pms.common.biz.domain.entity.BssInventoryHistoryEntity;
 import jp.nasta.pms.common.biz.domain.entity.BssTransferEntity;
 import jp.nasta.pms.common.biz.domain.entity.MastItemEntity;
 import jp.nasta.pms.common.biz.enums.*;
+import jp.nasta.pms.common.biz.service.IExternalWarehouseCommonService;
 import jp.nasta.pms.common.biz.utils.EntityAuditHelper;
 import jp.nasta.pms.common.core.service.ISysRangedSeqService;
 import jp.nasta.pms.common.exception.ServiceException;
@@ -105,6 +107,9 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
     @Autowired
     private ISysRangedSeqService sysRangedSeqService;
 
+    @Autowired
+    private IExternalWarehouseCommonService externalWarehouseCommonService;
+
     /**
      * 移動依頼一覧を取得する
      */
@@ -183,6 +188,8 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
             detail.setStatus(BssTransferStatusEnum.TF.getCode());
             detail.setCreateBy(username);
             detail.setCreatePgId(PG_ID_CREATE);
+            // 在庫のパレット全番号とバーコードを明細へ写す
+            fillPalletIdentity(detail);
         }
         bssTransferOrderMapper.insertTransferOrderDetails(details);
         return requestNo;
@@ -247,6 +254,7 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
                 detail.setStatus(BssTransferStatusEnum.TF.getCode());
                 detail.setCreateBy(username);
                 detail.setCreatePgId(PG_ID_CREATE);
+                fillPalletIdentity(detail);
                 inserts.add(detail);
             } else {
                 // 既存明細は移動数を更新する。バージョン不一致は他ユーザーの更新
@@ -329,7 +337,7 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
             return null;
         }
         String transferNo = bssTransferMapper.selectPendingTransferNoByPalletNo(
-                palletNo.trim(), BssTransferStatusEnum.TF_P.getCode());
+                resolvePalletNo(palletNo), BssTransferStatusEnum.TF_P.getCode());
         if (StringUtils.isEmpty(transferNo)) {
             return null;
         }
@@ -413,8 +421,8 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
                 }
                 BssInventoryDetailEntity received = new BssInventoryDetailEntity();
                 received.setId(IdUtils.nextIdStr());
-                received.setPalletNo(destPalletNo);
-                received.setBarcode(destPalletNo);
+                received.setPalletNo(resolvePalletFullNo(destPalletNo, line.getItemCode()));
+                received.setBarcode(resolveDetailBarcode(resolvePalletNo(destPalletNo), line.getItemCode()));
                 received.setWhCd(bo.getDestinationWhCd());
                 received.setLocCd(bo.getDestinationLocCd());
                 received.setClassification(line.getClassificationCode());
@@ -472,7 +480,8 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
             history.setItemCode(line.getItemCode());
             history.setItemName(line.getItemName());
             history.setUom(planned == null ? null : planned.getUom());
-            history.setPalletNo(destPalletNo);
+            history.setPalletNo(resolvePalletFullNo(destPalletNo, line.getItemCode()));
+            history.setBarcode(resolveDetailBarcode(resolvePalletNo(destPalletNo), line.getItemCode()));
             history.setStatus(BssInventoryHistStatusEnum.TF.getCode());
             // 移動依頼の完了は出庫と同じ注文タイプを引き継ぐ
             history.setOrderType(planned == null || StringUtils.isEmpty(planned.getOrderType())
@@ -539,13 +548,16 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
             }
             String destPalletNo = line.getDestPalletNo();
             String sourceLocCd = bssTransferMapper.selectMoveSourceLocCd(
-                    bo.getTransferNo(), line.getItemCode(), destPalletNo);
+                    bo.getTransferNo(), line.getItemCode(),
+                    resolvePalletFullNo(destPalletNo, line.getItemCode()));
             if (StringUtils.isEmpty(sourceLocCd)) {
                 sourceLocCd = move.getSourceLocCd();
             }
             BssInventoryDetailEntity sourceStock = bssInventoryMapper.selectDetailById(inventoryDetailId);
+            String destFullNo = resolvePalletFullNo(destPalletNo, line.getItemCode());
             boolean samePallet = sourceStock != null && destPalletNo != null
-                    && destPalletNo.equals(sourceStock.getPalletNo());
+                    && (destPalletNo.equals(sourceStock.getPalletNo())
+                    || destFullNo.equals(sourceStock.getPalletNo()));
             BigDecimal moveQty = line.getMoveQty() == null ? BigDecimal.ZERO : line.getMoveQty();
             if (samePallet) {
                 // 同一パレットの場合は倉庫・ロケ番・引当数量を移動前に戻す
@@ -554,7 +566,7 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
                         BssInventoryLastStatusEnum.TF_OUTED.getCode(), username, PG_ID_CANCEL);
             } else {
                 // 別パレットの場合は移動完了で登録した在庫を削除する
-                bssInventoryMapper.deleteReceivedInventoryForCancel(destPalletNo, line.getItemCode(),
+                bssInventoryMapper.deleteReceivedInventoryForCancel(destFullNo, line.getItemCode(),
                         PG_ID_RECEIVE, BssInventoryLastStatusEnum.TF_INED.getCode(),
                         move.getCompletedDate());
                 if (sourceStock != null) {
@@ -565,8 +577,9 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
                     // 移動元の在庫が削除されている場合は移動前の内容で再登録する
                     BssInventoryDetailEntity restored = new BssInventoryDetailEntity();
                     restored.setId(inventoryDetailId);
-                    restored.setPalletNo(line.getSourcePalletNo());
-                    restored.setBarcode(line.getSourcePalletNo());
+                    restored.setPalletNo(resolvePalletFullNo(line.getSourcePalletNo(), line.getItemCode()));
+                    restored.setBarcode(resolveDetailBarcode(
+                            resolvePalletNo(line.getSourcePalletNo()), line.getItemCode()));
                     restored.setWhCd(move.getSourceWhCd());
                     restored.setLocCd(sourceLocCd);
                     restored.setClassification(line.getClassificationCode());
@@ -722,28 +735,28 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
      */
     @Override
     public BssOutboundLineVo selectTodayOutboundByPallet(String palletNo) {
-        String trimmed = StringUtils.trim(palletNo);
-        if (StringUtils.isEmpty(trimmed)) {
+        String scanned = StringUtils.trimToEmpty(palletNo);
+        if (StringUtils.isEmpty(scanned)) {
             throw new ServiceException(MessageUtils.message("E0003",
                     MessageUtils.message("label.palletNo")));
         }
-        // 在庫（入庫済）が無いパレットは出庫できない
-        List<BssInventoryDetailEntity> stock = bssInventoryMapper.selectPaDetailsByPalletNo(
-                trimmed, BssInventoryStatusEnum.PA.getCode());
+        // スキャンはバーコードだけで在庫を引き、画面にはその支番の全番号を出す
+        List<BssInventoryDetailEntity> stock = bssInventoryMapper.selectPaDetailsByBarcode(
+                scanned, BssInventoryStatusEnum.PA.getCode());
         if (CollectionUtils.isEmpty(stock)) {
             throw new ServiceException(MessageUtils.message("E0016",
                     MessageUtils.message("label.inventoryInfo")));
         }
+        String fullNo = StringUtils.trimToEmpty(stock.get(0).getPalletNo());
+        String header = resolvePalletNo(fullNo);
         String today = DateUtils.dateTimeNow("yyyy-MM-dd");
         List<BssOutboundLineVo> lines = bssTransferOrderMapper.selectOutboundLines(today, null, null);
-        if (lines != null) {
-            for (BssOutboundLineVo line : lines) {
-                if (trimmed.equals(StringUtils.trimToEmpty(line.getPalletNo()))) {
-                    return line;
-                }
-            }
+        BssOutboundLineVo matched = findOutboundLine(lines, scanned, header, fullNo);
+        if (matched == null) {
+            throw new ServiceException(MessageUtils.message("E0078"));
         }
-        throw new ServiceException(MessageUtils.message("E0078"));
+        matched.setPalletNo(fullNo);
+        return matched;
     }
 
     /**
@@ -770,7 +783,13 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
         }
         BssOutboundLineVo line = lines.get(0);
         // 画面に出ているパレットと違う番号は出庫しない
-        if (!palletNo.trim().equals(StringUtils.trimToEmpty(line.getPalletNo()))) {
+        String scanned = StringUtils.trimToEmpty(palletNo);
+        String stored = StringUtils.trimToEmpty(line.getPalletNo());
+        String header = resolvePalletNo(scanned);
+        String fullNo = resolveScannedFullNo(scanned);
+        // 画面の全番号、読取ったバーコード、パレット番号のいずれでも、同じ支番なら出庫する
+        if (!stored.equals(scanned) && !stored.equals(fullNo) && !stored.equals(header)
+                && !(StringUtils.isNotEmpty(header) && stored.startsWith(header + "-"))) {
             throw new ServiceException(MessageUtils.message("E0076"));
         }
 
@@ -844,6 +863,7 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
         history.setItemName(line.getItemName());
         history.setUom(uom);
         history.setPalletNo(line.getPalletNo());
+        history.setBarcode(stockBarcode(line.getPalletNo(), line.getItemCode()));
         history.setStatus(BssInventoryHistStatusEnum.TF_P.getCode());
         // 移動依頼の出庫
         history.setOrderType(BssInvOrderTypeEnum.TR_OUT.getCode());
@@ -926,5 +946,180 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
                 .map(String::trim)
                 .filter(StringUtils::isNotEmpty)
                 .toList();
+    }
+
+    /**
+     * 在庫のパレット全番号とバーコードを、移動依頼明細へ写す
+     */
+    private void fillPalletIdentity(BssTransferOrderDetailBo detail) {
+        if (detail == null || StringUtils.isEmpty(detail.getPalletNo()) || StringUtils.isEmpty(detail.getItemCode())) {
+            return;
+        }
+        BssInventoryDetailEntity stock = bssInventoryMapper.selectDetailByPalletAndItem(
+                detail.getPalletNo(), detail.getItemCode());
+        if (stock == null) {
+            return;
+        }
+        if (StringUtils.isNotEmpty(stock.getPalletNo())) {
+            detail.setPalletNo(stock.getPalletNo());
+        }
+        if (StringUtils.isEmpty(detail.getBarcode())) {
+            detail.setBarcode(stock.getBarcode());
+        }
+    }
+
+    /**
+     * 在庫明細のバーコードを履歴へ写す
+     */
+    private String stockBarcode(String palletNo, String itemCode) {
+        BssInventoryDetailEntity stock = bssInventoryMapper.selectDetailByPalletAndItem(palletNo, itemCode);
+        return stock == null ? null : stock.getBarcode();
+    }
+
+    /**
+     * 読み取った値に一致する本日の出庫明細を返す
+     */
+    private BssOutboundLineVo findOutboundLine(List<BssOutboundLineVo> lines, String scanned,
+                                               String header, String fullNo) {
+        if (lines == null) {
+            return null;
+        }
+        String scannedItem = scannedItemCode(header, scanned, fullNo);
+        BssOutboundLineVo headerMatch = null;
+        for (BssOutboundLineVo line : lines) {
+            String stored = StringUtils.trimToEmpty(line.getPalletNo());
+            if (stored.equals(fullNo) || stored.equals(scanned)) {
+                return line;
+            }
+            boolean samePallet = stored.equals(header)
+                    || (StringUtils.isNotEmpty(header) && stored.startsWith(header + "-"));
+            if (!samePallet) {
+                continue;
+            }
+            // バーコードや全番号は、同じパレットでも別支番の明細を先に返さない
+            if (!header.equals(scanned) && !fullNo.equals(header) && !stored.equals(fullNo) && !stored.equals(header)) {
+                continue;
+            }
+            if (StringUtils.isNotEmpty(scannedItem)
+                    && !scannedItem.equals(StringUtils.trimToEmpty(line.getItemCode()))) {
+                continue;
+            }
+            if (headerMatch == null) {
+                headerMatch = line;
+            }
+        }
+        return headerMatch;
+    }
+
+    /**
+     * バーコードまたは全番号から、その支番の品目コードを引く
+     */
+    private String scannedItemCode(String header, String scanned, String fullNo) {
+        if (StringUtils.isEmpty(header) || header.equals(scanned)) {
+            return null;
+        }
+        List<BssGrPalletDetailEntity> details = bssGrPalletMapper.selectDetailsByPalletNos(List.of(header));
+        if (details == null) {
+            return null;
+        }
+        for (BssGrPalletDetailEntity detail : details) {
+            String detailFullNo = externalWarehouseCommonService.formatPalletFullNo(header, detail.getPalletSubNo());
+            if (scanned.equals(StringUtils.trimToEmpty(detail.getBarcode())) || fullNo.equals(detailFullNo)) {
+                return StringUtils.trimToEmpty(detail.getItemCode());
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 出庫画面に出すパレット番号。支番が分かるときは全番号にする
+     */
+    private String displayPalletFullNo(BssOutboundLineVo line, String header, String fullNo) {
+        if (StringUtils.isNotEmpty(fullNo) && !fullNo.equals(header)) {
+            return fullNo;
+        }
+        String stored = StringUtils.trimToEmpty(line.getPalletNo());
+        if (stored.startsWith(header + "-")) {
+            return stored;
+        }
+        return resolvePalletFullNo(StringUtils.defaultIfEmpty(header, stored), line.getItemCode());
+    }
+
+    /**
+     * 読取値をパレット全番号にする。バーコードなら該当支番、全番号ならそのまま
+     */
+    private String resolveScannedFullNo(String scanned) {
+        String trimmed = StringUtils.trimToEmpty(scanned);
+        String header = resolvePalletNo(trimmed);
+        if (StringUtils.isEmpty(header) || header.equals(trimmed)) {
+            return trimmed;
+        }
+        List<BssGrPalletDetailEntity> details = bssGrPalletMapper.selectDetailsByPalletNos(List.of(header));
+        if (details == null) {
+            return trimmed;
+        }
+        for (BssGrPalletDetailEntity detail : details) {
+            if (trimmed.equals(StringUtils.trimToEmpty(detail.getBarcode()))) {
+                return externalWarehouseCommonService.formatPalletFullNo(header, detail.getPalletSubNo());
+            }
+            String fullNo = externalWarehouseCommonService.formatPalletFullNo(header, detail.getPalletSubNo());
+            if (trimmed.equals(fullNo)) {
+                return fullNo;
+            }
+        }
+        return trimmed;
+    }
+
+    /**
+     * パレット番号、全番号、バーコードからヘッダのパレット番号を引く
+     */
+    private String resolvePalletNo(String key) {
+        String trimmed = StringUtils.trim(key);
+        if (StringUtils.isEmpty(trimmed)) {
+            return trimmed;
+        }
+        if (bssGrPalletMapper.countByPalletNo(trimmed) > 0) {
+            return trimmed;
+        }
+        String resolved = bssGrPalletMapper.selectPalletNoByBarcode(trimmed);
+        if (StringUtils.isNotEmpty(resolved)) {
+            return resolved;
+        }
+        // 全番号（パレット番号-支番）の末尾を外してヘッダを探す
+        String header = trimmed.replaceFirst("-\\d{2}$", "");
+        if (!header.equals(trimmed) && bssGrPalletMapper.countByPalletNo(header) > 0) {
+            return header;
+        }
+        return trimmed;
+    }
+
+    /**
+     * 在庫に残すパレット全番号。支番が取れれば全番号、無ければ読取値
+     */
+    private String resolvePalletFullNo(String palletNo, String itemCode) {
+        String header = resolvePalletNo(palletNo);
+        if (StringUtils.isEmpty(header)) {
+            return palletNo;
+        }
+        List<BssGrPalletDetailEntity> details = bssGrPalletMapper.selectDetailsByPalletNos(List.of(header));
+        if (details != null) {
+            for (BssGrPalletDetailEntity detail : details) {
+                if (StringUtils.trimToEmpty(itemCode).equals(StringUtils.trimToEmpty(detail.getItemCode()))) {
+                    return externalWarehouseCommonService.formatPalletFullNo(header, detail.getPalletSubNo());
+                }
+            }
+        }
+        return StringUtils.defaultIfEmpty(palletNo, header);
+    }
+
+    /**
+     * 在庫に残すバーコード。支番にあればその13桁、無ければパレット番号
+     */
+    private String resolveDetailBarcode(String palletNo, String itemCode) {
+        String barcode = bssGrPalletMapper.selectBarcodeByPalletAndItem(palletNo, itemCode);
+        if (StringUtils.isNotEmpty(barcode)) {
+            return StringUtils.substring(barcode, 0, 20);
+        }
+        return StringUtils.substring(StringUtils.trimToEmpty(palletNo), 0, 20);
     }
 }

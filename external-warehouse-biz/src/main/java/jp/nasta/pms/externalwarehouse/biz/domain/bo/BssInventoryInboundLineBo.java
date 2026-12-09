@@ -43,4 +43,19 @@ public class BssInventoryInboundLineBo {
      * 備考
      */
     private String remarks;
+
+    /**
+     * 支番の13桁バーコード
+     */
+    private String barcode;
+
+    /**
+     * 支番
+     */
+    private String palletSubNo;
+
+    /**
+     * 支番の入庫日
+     */
+    private String inboundDate;
 }

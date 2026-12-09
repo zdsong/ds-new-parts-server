@@ -121,7 +121,8 @@
             d.wh_cd as whCd,
             coalesce(nullif(mw.wh_nm, ''), d.wh_cd) as whName,
             d.loc_cd as locCd,
-            d.pallet_no as palletNo,
+            d.pallet_full_no as palletNo,
+            d.barcode as barcode,
             d.qty as qty,
             d.allocation_qty as allocationQty
         from bss_inventory_detail d
@@ -147,7 +148,7 @@
         <if test="itemName != null and itemName != ''">
             and d.item_name like concat('%', #{itemName}, '%')
         </if>
-        order by d.item_code, d.pallet_no
+        order by d.item_code, d.pallet_full_no
     </select>
 
     <!-- 移動依頼を登録する -->
@@ -211,7 +212,8 @@
             used_qty,
             lost_damaged_qty,
             disposal_qty,
-            pallet_no,
+            pallet_full_no,
+            barcode,
             remarks,
             create_time,
             create_by,
@@ -235,6 +237,7 @@
                 #{item.lostDamagedQty,jdbcType=NUMERIC},
                 #{item.disposalQty,jdbcType=NUMERIC},
                 #{item.palletNo,jdbcType=VARCHAR},
+                #{item.barcode,jdbcType=VARCHAR},
                 #{item.remarks,jdbcType=VARCHAR},
                 now(),
                 #{item.createBy},
@@ -286,7 +289,8 @@
             d.used_qty as usedQty,
             d.lost_damaged_qty as lostDamagedQty,
             d.disposal_qty as disposalQty,
-            d.pallet_no as palletNo,
+            d.pallet_full_no as palletNo,
+            d.barcode as barcode,
             d.version as version
         from bss_transfer_order_detail d
         where d.transfer_request_no = #{requestNo}
@@ -363,7 +367,7 @@
             o.transfer_request_no as requestNo,
             d.detail_no as detailNo,
             coalesce(nullif(inv.loc_cd, ''), nullif(p.loc_cd, ''), '') as location,
-            d.pallet_no as palletNo,
+            d.pallet_full_no as palletNo,
             d.item_code as itemCode,
             d.item_name as itemName,
             coalesce(nullif(cl.dict_label, ''), inv.classification, p.classification, '') as categoryLabel,
@@ -372,20 +376,32 @@
             d.lost_damaged_qty as lostQty,
             d.disposal_qty as disposalQty,
             o.requester_name as operatorName,
-            p.first_of_season_flg as firstOfSeasonFlg,
-            p.sys_memo as systemRemark,
+            pd.first_of_season_flg as firstOfSeasonFlg,
+            pd.sys_memo as systemRemark,
             coalesce(nullif(tw.wh_nm, ''), o.transfer_to_wh_cd) as warehouseName,
-            p.memo1 as memo1,
-            p.memo2 as memo2,
+            pd.memo1 as memo1,
+            pd.memo2 as memo2,
             inv.wh_cd as sourceWhCd,
             nullif(o.transfer_date, '') as requestDate
         from bss_transfer_order o
         inner join bss_transfer_order_detail d
             on d.transfer_request_no = o.transfer_request_no
         left join bss_gr_pallet p
-            on p.pallet_no = d.pallet_no
+            on p.pallet_no = regexp_replace(d.pallet_full_no, '-[0-9]{2}$', '')
+        left join lateral (
+            select
+                first_of_season_flg,
+                sys_memo,
+                memo1,
+                memo2
+            from bss_gr_pallet_detail
+            where pallet_no || '-' || lpad(coalesce(substring(pallet_sub_no from '[0-9]+'), '1'), 2, '0') = d.pallet_full_no
+              and item_code = d.item_code
+            order by pallet_sub_no
+            limit 1
+        ) pd on true
         left join bss_inventory_detail inv
-            on inv.pallet_no = d.pallet_no
+            on inv.pallet_full_no = d.pallet_full_no
            and inv.item_code = d.item_code
         left join mast_warehouse tw
             on tw.wh_cd = o.transfer_to_wh_cd
@@ -401,7 +417,7 @@
         <if test="detailNo != null">
             and d.detail_no = #{detailNo}
         </if>
-        order by location, d.pallet_no, d.detail_no
+        order by location, d.pallet_full_no, d.detail_no
     </select>
 
     <!-- 出庫した明細を移動完了にし、移動済数量へ使用数を写す -->

@@ -58,7 +58,7 @@ public class PalletNumberController extends BaseController {
     @Log(title = "ロケ入庫登録", businessType = BusinessType.UPDATE)
     @PostMapping("/inbound")
     public AjaxResult inbound(@RequestBody BssGrPalletBo bo) {
-        bssGrPalletService.receiveInbound(bo.getPalletNo(), bo.getLocCd());
+        bssGrPalletService.receiveInbound(bo.getPalletNo(), bo.getLocCd(), bo.getPalletSubNo());
         return success(MessageUtils.message("I0001"));
     }
 
@@ -91,9 +91,30 @@ public class PalletNumberController extends BaseController {
             return error(MessageUtils.message("I0002"));
         }
 
-        // 採番したパレット番号を呼び出し元へ返す
+        // 採番したパレット番号と、最初の支番を呼び出し元へ返す
         AjaxResult ajax = success(MessageUtils.message("I0001"));
         ajax.put("palletNo", bo.getPalletNo());
+        if (!CollectionUtils.isEmpty(bo.getDetails())) {
+            ajax.put("palletSubNo", bo.getDetails().get(0).getPalletSubNo());
+            ajax.put("barcode", bo.getDetails().get(0).getBarcode());
+        }
+        return ajax;
+    }
+
+    /**
+     * 同じパレットへ次の支番を追加する。パレット番号は採番しない
+     */
+    @Log(title = "パレット支番追加", businessType = BusinessType.INSERT)
+    @PostMapping("/{palletNo}/detail")
+    public AjaxResult appendDetail(@PathVariable("palletNo") String palletNo,
+                                   @RequestBody BssGrPalletBo bo) {
+        String subNo = bssGrPalletService.appendDetail(palletNo, bo);
+        AjaxResult ajax = success(MessageUtils.message("I0001"));
+        ajax.put("palletNo", palletNo);
+        ajax.put("palletSubNo", subNo);
+        if (bo != null && !CollectionUtils.isEmpty(bo.getDetails())) {
+            ajax.put("barcode", bo.getDetails().get(0).getBarcode());
+        }
         return ajax;
     }
 
@@ -127,12 +148,16 @@ public class PalletNumberController extends BaseController {
      */
     @Log(title = "パレット番号表印刷", businessType = BusinessType.UPDATE)
     @PutMapping("/{palletNo}/printed")
-    public AjaxResult markPrinted(@PathVariable("palletNo") String palletNo) {
+    public AjaxResult markPrinted(@PathVariable("palletNo") String palletNo,
+                                  @RequestParam("palletSubNo") String palletSubNo) {
         if (StringUtils.isEmpty(palletNo)) {
             return error(MessageUtils.message("E0003", MessageUtils.message("label.palletNo")));
         }
+        if (StringUtils.isEmpty(palletSubNo)) {
+            return error(MessageUtils.message("E0003", MessageUtils.message("label.palletNo")));
+        }
 
-        int rows = bssGrPalletService.updatePrintedFlg(palletNo);
+        int rows = bssGrPalletService.updatePrintedFlg(palletNo, palletSubNo);
         if (rows == 0) {
             // パレット番号は存在しません。
             return error(MessageUtils.message("E0016", MessageUtils.message("label.palletNo")));
@@ -197,25 +222,25 @@ public class PalletNumberController extends BaseController {
         bo.setWhCd(bo.getWhCd().trim());
         // 画面にロケ番が無い場合は空のまま保存する。倉庫の先頭ロケ番などは補わない
         bo.setLocCd(StringUtils.isEmpty(bo.getLocCd()) ? StringUtils.EMPTY : bo.getLocCd().trim());
-        if (bo.getMemo1() != null) {
-            bo.setMemo1(bo.getMemo1().trim());
-        }
-        if (bo.getMemo2() != null) {
-            bo.setMemo2(bo.getMemo2().trim());
-        }
-        if (bo.getSysMemo() != null) {
-            bo.setSysMemo(bo.getSysMemo().trim());
-        }
         if (bo.getAssigneeBy() != null) {
             bo.setAssigneeBy(bo.getAssigneeBy().trim());
-        }
-        if (bo.getFirstOfSeasonFlg() != null) {
-            bo.setFirstOfSeasonFlg(bo.getFirstOfSeasonFlg().trim());
         }
         for (BssGrPalletDetailEntity detail : bo.getDetails()) {
             detail.setItemCode(detail.getItemCode().trim());
             if (detail.getPalletStatus() != null) {
                 detail.setPalletStatus(detail.getPalletStatus().trim());
+            }
+            if (detail.getSysMemo() != null) {
+                detail.setSysMemo(detail.getSysMemo().trim());
+            }
+            if (detail.getMemo1() != null) {
+                detail.setMemo1(detail.getMemo1().trim());
+            }
+            if (detail.getMemo2() != null) {
+                detail.setMemo2(detail.getMemo2().trim());
+            }
+            if (detail.getFirstOfSeasonFlg() != null) {
+                detail.setFirstOfSeasonFlg(detail.getFirstOfSeasonFlg().trim());
             }
         }
         return null;

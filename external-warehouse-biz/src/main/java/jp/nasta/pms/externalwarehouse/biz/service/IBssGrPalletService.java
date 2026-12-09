@@ -66,13 +66,22 @@ public interface IBssGrPalletService {
     int deletePallet(BssGrPalletEntity entity);
 
     /**
-     * パレット番号表を印刷済みにする。
-     * 印刷済みの場合は在庫を登録せず、現状のままとする。
+     * 同じパレットへ次の支番の明細を追加する。パレット番号は採番しない
      *
      * @param palletNo パレット番号
-     * @return 更新件数。存在しない場合は 0
+     * @param bo       追加する明細と、続けて発番した備考
+     * @return 採番した支番
      */
-    int updatePrintedFlg(String palletNo);
+    String appendDetail(String palletNo, BssGrPalletBo bo);
+
+    /**
+     * 指定した支番の番号表を印刷済みにする。他の支番は印刷済みにしない
+     *
+     * @param palletNo    パレット番号
+     * @param palletSubNo 支番
+     * @return 更新件数。パレットまたは支番が無い場合は 0。印刷済みの場合は 1
+     */
+    int updatePrintedFlg(String palletNo, String palletSubNo);
 
     /**
      * 読み取ったロケ番が、予定倉庫（パレットの保管場所）のロケか確認する
@@ -86,8 +95,9 @@ public interface IBssGrPalletService {
     /**
      * ロケ入庫を確定する。パレット状態を入庫にし、在庫情報詳細と在庫履歴を登録する
      *
-     * @param palletNo パレット番号
-     * @param locCd    入庫ロケ
+     * @param palletNo    パレット番号
+     * @param locCd       入庫ロケ
+     * @param palletSubNo 入庫する支番
      */
-    void receiveInbound(String palletNo, String locCd);
+    void receiveInbound(String palletNo, String locCd, String palletSubNo);
 }

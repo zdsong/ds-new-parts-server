@@ -51,9 +51,14 @@ public class BssTransferDetailLineVo implements Serializable {
     private BigDecimal disposalQty;
 
     /**
-     * パレット番号
+     * パレット全番号（パレット番号-支番）
      */
     private String palletNo;
+
+    /**
+     * 支番のバーコード
+     */
+    private String barcode;
 
     /**
      * 排他用バージョン

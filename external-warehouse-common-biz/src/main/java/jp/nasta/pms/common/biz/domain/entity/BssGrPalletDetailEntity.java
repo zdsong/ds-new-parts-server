@@ -65,9 +65,39 @@ public class BssGrPalletDetailEntity extends BaseEntity {
     private String usableFlag;
 
     /**
-     * 備考
+     * 印刷フラグ（0:未印刷 / 1:印刷済み）。印刷済みの支番は変更しない
      */
-    private String remarks;
+    private String printedFlg;
+
+    /**
+     * 初物フラグ（0:通常 / 1:初物）。支番ごとに持つ
+     */
+    private String firstOfSeasonFlg;
+
+    /**
+     * システム備考。支番ごとに持つ
+     */
+    private String sysMemo;
+
+    /**
+     * 備考1。支番ごとに持つ
+     */
+    private String memo1;
+
+    /**
+     * 備考2。支番ごとに持つ
+     */
+    private String memo2;
+
+    /**
+     * 入庫日。支番ごとに持つ
+     */
+    private String inboundDate;
+
+    /**
+     * バーコード（13桁の数字）。支番ごとに一意
+     */
+    private String barcode;
 
     /**
      * Version

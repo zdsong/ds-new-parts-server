@@ -56,9 +56,14 @@ public class BssTransferCandidateVo implements Serializable {
     private String locCd;
 
     /**
-     * パレット番号
+     * パレット全番号（パレット番号-支番）
      */
     private String palletNo;
+
+    /**
+     * 支番のバーコード
+     */
+    private String barcode;
 
     /**
      * 数量

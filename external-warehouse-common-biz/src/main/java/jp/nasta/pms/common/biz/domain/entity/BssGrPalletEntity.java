@@ -29,19 +29,9 @@ public class BssGrPalletEntity extends BaseEntity {
     private String palletNo;
 
     /**
-     * バーコード
-     */
-    private String barcode;
-
-    /**
      * 部品区分
      */
     private String classification;
-
-    /**
-     * 入庫日
-     */
-    private String inboundDate;
 
     /**
      * 保管場所
@@ -62,31 +52,6 @@ public class BssGrPalletEntity extends BaseEntity {
      * 担当者
      */
     private String assigneeBy;
-
-    /**
-     * 初物フラグ（0:通常 / 1:初物）
-     */
-    private String firstOfSeasonFlg;
-
-    /**
-     * 印刷フラグ（0:未印刷 / 1:印刷済み）
-     */
-    private String printedFlg;
-
-    /**
-     * システム備考
-     */
-    private String sysMemo;
-
-    /**
-     * 備考1
-     */
-    private String memo1;
-
-    /**
-     * 備考2
-     */
-    private String memo2;
 
     /**
      * Version

@@ -82,6 +82,16 @@ public interface BssInventoryMapper {
                                                              @Param("status") String status);
 
     /**
+     * バーコードの在庫中明細を取得する
+     *
+     * @param barcode 支番のバーコード
+     * @param status  在庫状況コード
+     * @return 在庫情報詳細
+     */
+    List<BssInventoryDetailEntity> selectPaDetailsByBarcode(@Param("barcode") String barcode,
+                                                            @Param("status") String status);
+
+    /**
      * 割り当て数量を加算する。バージョン不一致の場合は更新しない
      *
      * @param id         在庫情報詳細ID

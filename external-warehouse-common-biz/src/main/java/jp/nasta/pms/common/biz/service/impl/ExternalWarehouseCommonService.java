@@ -165,4 +165,22 @@ public class ExternalWarehouseCommonService implements IExternalWarehouseCommonS
         String prefix = ClassificationEnum.PART.getCode().equals(classification) ? SERIAL_PREFIX_PALLET_PART : SERIAL_PREFIX_PALLET;
         return sysRangedSeqService.generateSerialNo(prefix);
     }
+
+    /**
+     * パレット番号と支番から、印刷と同じパレット全番号を作る（例: B261124-001-01）
+     */
+    @Override
+    public String formatPalletFullNo(String palletNo, String palletSubNo) {
+        String header = StringUtils.trimToEmpty(palletNo);
+        if (StringUtils.isEmpty(header)) {
+            return header;
+        }
+        // 支番は数字だけを取り、2桁に揃える
+        String digits = StringUtils.defaultString(palletSubNo).replaceAll("\\D", "");
+        int sub = 1;
+        if (StringUtils.isNotEmpty(digits)) {
+            sub = Integer.parseInt(digits);
+        }
+        return header + "-" + String.format("%02d", sub);
+    }
 }

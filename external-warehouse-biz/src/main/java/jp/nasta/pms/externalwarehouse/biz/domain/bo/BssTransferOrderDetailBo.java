@@ -66,9 +66,14 @@ public class BssTransferOrderDetailBo {
     private BigDecimal disposalQty;
 
     /**
-     * パレット番号
+     * パレット全番号（パレット番号-支番）
      */
     private String palletNo;
+
+    /**
+     * 支番のバーコード
+     */
+    private String barcode;
 
     /**
      * 備考

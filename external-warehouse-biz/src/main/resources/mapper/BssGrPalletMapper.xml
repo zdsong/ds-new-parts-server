@@ -8,19 +8,12 @@
                id="BssGrPalletVoResult">
         <id property="id" column="id"/>
         <result property="palletNo" column="pallet_no"/>
-        <result property="barcode" column="barcode"/>
         <result property="classification" column="classification"/>
-        <result property="inboundDate" column="inbound_date"/>
         <result property="whCd" column="wh_cd"/>
         <result property="zoneCd" column="zone_cd"/>
         <result property="locCd" column="loc_cd"/>
         <result property="assigneeBy" column="assignee_by"/>
         <result property="assigneeNm" column="assignee_nm"/>
-        <result property="firstOfSeasonFlg" column="first_of_season_flg"/>
-        <result property="printedFlg" column="printed_flg"/>
-        <result property="sysMemo" column="sys_memo"/>
-        <result property="memo1" column="memo1"/>
-        <result property="memo2" column="memo2"/>
         <result property="createTime" column="create_time"/>
         <result property="createBy" column="create_by"/>
         <result property="createPgId" column="create_pg_id"/>
@@ -42,7 +35,13 @@
         <result property="storageCapacity" column="storage_capacity"/>
         <result property="palletStatus" column="pallet_status"/>
         <result property="usableFlag" column="usable_flag"/>
-        <result property="remarks" column="remarks"/>
+        <result property="printedFlg" column="printed_flg"/>
+        <result property="firstOfSeasonFlg" column="first_of_season_flg"/>
+        <result property="sysMemo" column="sys_memo"/>
+        <result property="memo1" column="memo1"/>
+        <result property="memo2" column="memo2"/>
+        <result property="inboundDate" column="inbound_date"/>
+        <result property="barcode" column="barcode"/>
         <result property="createTime" column="create_time"/>
         <result property="createBy" column="create_by"/>
         <result property="createPgId" column="create_pg_id"/>
@@ -57,19 +56,12 @@
         select
             pn.id,
             pn.pallet_no,
-            pn.barcode,
             pn.classification,
-            pn.inbound_date,
             pn.wh_cd,
             pn.zone_cd,
             pn.loc_cd,
             pn.assignee_by,
             coalesce(nullif(su.nick_name, ''), pn.assignee_by) as assignee_nm,
-            pn.first_of_season_flg,
-            pn.printed_flg,
-            pn.sys_memo,
-            pn.memo1,
-            pn.memo2,
             pn.create_time,
             pn.create_by,
             pn.create_pg_id,
@@ -98,7 +90,13 @@
             pnd.storage_capacity,
             pnd.pallet_status,
             pnd.usable_flag,
-            pnd.remarks,
+            pnd.printed_flg,
+            pnd.first_of_season_flg,
+            pnd.sys_memo,
+            pnd.memo1,
+            pnd.memo2,
+            pnd.inbound_date,
+            pnd.barcode,
             pnd.create_time,
             pnd.create_by,
             pnd.create_pg_id,
@@ -127,11 +125,21 @@
                 and pn.classification = #{classification}
             </if>
             <if test="firstOfSeasonFlg != null and firstOfSeasonFlg != ''">
-                and pn.first_of_season_flg = #{firstOfSeasonFlg}
+                and exists (
+                    select 1
+                    from bss_gr_pallet_detail pnd
+                    where pnd.pallet_no = pn.pallet_no
+                      and pnd.first_of_season_flg = #{firstOfSeasonFlg}
+                )
             </if>
             <if test="inboundDate != null and inboundDate != ''">
-                and replace(replace(coalesce(pn.inbound_date, ''), '/', ''), '-', '')
-                    like concat(replace(replace(#{inboundDate}, '/', ''), '-', ''), '%')
+                and exists (
+                    select 1
+                    from bss_gr_pallet_detail pnd
+                    where pnd.pallet_no = pn.pallet_no
+                      and replace(replace(coalesce(pnd.inbound_date, ''), '/', ''), '-', '')
+                          like concat(replace(replace(#{inboundDate}, '/', ''), '-', ''), '%')
+                )
             </if>
             <if test="itemCode != null and itemCode != ''">
                 and exists (
@@ -193,18 +201,11 @@
         (
             id,
             pallet_no,
-            barcode,
             classification,
-            inbound_date,
             wh_cd,
             zone_cd,
             loc_cd,
             assignee_by,
-            first_of_season_flg,
-            printed_flg,
-            sys_memo,
-            memo1,
-            memo2,
             create_time,
             create_by,
             create_pg_id,
@@ -217,18 +218,11 @@
         (
             #{id},
             #{palletNo},
-            #{barcode},
             #{classification},
-            #{inboundDate,jdbcType=VARCHAR},
             #{whCd},
             #{zoneCd,jdbcType=VARCHAR},
             #{locCd},
             #{assigneeBy,jdbcType=VARCHAR},
-            #{firstOfSeasonFlg},
-            #{printedFlg},
-            #{sysMemo,jdbcType=VARCHAR},
-            #{memo1,jdbcType=VARCHAR},
-            #{memo2,jdbcType=VARCHAR},
             #{createTime},
             #{createBy},
             #{createPgId},
@@ -244,34 +238,16 @@
         update bss_gr_pallet
         set
             classification = #{classification},
-            inbound_date = #{inboundDate,jdbcType=VARCHAR},
             wh_cd = #{whCd},
             zone_cd = #{zoneCd,jdbcType=VARCHAR},
             loc_cd = #{locCd},
             assignee_by = #{assigneeBy,jdbcType=VARCHAR},
-            first_of_season_flg = #{firstOfSeasonFlg},
-            sys_memo = #{sysMemo,jdbcType=VARCHAR},
-            memo1 = #{memo1,jdbcType=VARCHAR},
-            memo2 = #{memo2,jdbcType=VARCHAR},
             update_time = #{updateTime},
             update_by = #{updateBy},
             update_pg_id = #{updatePgId},
             version = version + 1
         where pallet_no = #{palletNo}
           and version = #{version}
-    </update>
-
-    <!-- 未印刷のパレットを印刷済みに更新する -->
-    <update id="updatePrintedFlg" parameterType="jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity">
-        update bss_gr_pallet
-        set
-            printed_flg = #{printedFlg},
-            update_time = #{updateTime},
-            update_by = #{updateBy},
-            update_pg_id = #{updatePgId},
-            version = version + 1
-        where pallet_no = #{palletNo}
-          and printed_flg &lt;&gt; #{printedFlg}
     </update>
 
     <!-- パレットを物理削除 -->
@@ -293,7 +269,13 @@
             storage_capacity,
             pallet_status,
             usable_flag,
-            remarks,
+            printed_flg,
+            first_of_season_flg,
+            sys_memo,
+            memo1,
+            memo2,
+            inbound_date,
+            barcode,
             create_time,
             create_by,
             create_pg_id,
@@ -313,7 +295,13 @@
             #{storageCapacity,jdbcType=NUMERIC},
             #{palletStatus,jdbcType=VARCHAR},
             #{usableFlag},
-            #{remarks,jdbcType=VARCHAR},
+            #{printedFlg},
+            #{firstOfSeasonFlg},
+            #{sysMemo,jdbcType=VARCHAR},
+            #{memo1,jdbcType=VARCHAR},
+            #{memo2,jdbcType=VARCHAR},
+            #{inboundDate,jdbcType=VARCHAR},
+            #{barcode},
             #{createTime},
             #{createBy},
             #{createPgId},
@@ -330,20 +318,69 @@
         where pallet_no = #{palletNo}
     </delete>
 
-    <!-- 作成中の積載明細を入庫状態へ更新する -->
-    <update id="updateDetailStatus">
+    <!-- 未印刷の積載明細だけ削除する。印刷済みの支番は残す -->
+    <delete id="deleteUnprintedDetails">
+        delete from bss_gr_pallet_detail
+        where pallet_no = #{palletNo}
+          and coalesce(printed_flg, '0') &lt;&gt; '1'
+    </delete>
+
+    <!-- 指定した支番を印刷済みにする。印刷済みの行は変えない -->
+    <update id="updateDetailPrintedFlg">
         update bss_gr_pallet_detail
         set
-            pallet_status = #{palletStatus},
+            printed_flg = #{printedFlg},
             update_time = #{updateTime},
             update_by = #{updateBy},
             update_pg_id = #{updatePgId},
             version = version + 1
         where pallet_no = #{palletNo}
+          and pallet_sub_no = #{palletSubNo}
+          and coalesce(printed_flg, '0') &lt;&gt; '1'
+    </update>
+
+    <!-- 作成中の支番だけを入庫状態へ更新する -->
+    <update id="updateDetailStatus">
+        update bss_gr_pallet_detail
+        set
+            pallet_status = #{palletStatus},
+            inbound_date = #{inboundDate},
+            update_time = #{updateTime},
+            update_by = #{updateBy},
+            update_pg_id = #{updatePgId},
+            version = version + 1
+        where pallet_no = #{palletNo}
+          and pallet_sub_no = #{palletSubNo}
           and pallet_status = #{fromStatus}
     </update>
 
-    <!-- 庫内移動でパレットのロケだけを変える。入庫日は残す -->
+    <!-- 明細の13桁バーコードからパレット番号を引く -->
+    <select id="selectPalletNoByBarcode" resultType="String">
+        select pallet_no
+        from bss_gr_pallet_detail
+        where barcode = #{barcode}
+        limit 1
+    </select>
+
+    <!-- 明細バーコードの重複確認 -->
+    <select id="countByDetailBarcode" resultType="int">
+        select count(1)
+        from bss_gr_pallet_detail
+        where barcode = #{barcode}
+    </select>
+
+    <!-- パレットと品目から、支番のバーコードを1件返す -->
+    <select id="selectBarcodeByPalletAndItem" resultType="String">
+        select barcode
+        from bss_gr_pallet_detail
+        where pallet_no = #{palletNo}
+          and item_code = #{itemCode}
+          and coalesce(barcode, '') &lt;&gt; ''
+        order by pallet_sub_no
+        limit 1
+    </select>
+
+    <!-- 庫内移動でパレットのロケだけを変える。入庫日は明細に残す -->
     <update id="updateLocation" parameterType="jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity">
         update bss_gr_pallet
         set
@@ -356,13 +393,12 @@
         where pallet_no = #{palletNo}
     </update>
 
-    <!-- 入庫したロケと入庫日をパレットへ反映する -->
+    <!-- 入庫したロケをパレットへ反映する。入庫日は明細に書く -->
     <update id="updateInboundPlace" parameterType="jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity">
         update bss_gr_pallet
         set
             loc_cd = #{locCd},
             zone_cd = #{zoneCd,jdbcType=VARCHAR},
-            inbound_date = #{inboundDate},
             update_time = #{updateTime},
             update_by = #{updateBy},
             update_pg_id = #{updatePgId},
