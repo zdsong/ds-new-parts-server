@@ -282,7 +282,6 @@
             version = version + 1
         where transfer_request_no = #{requestNo}
           and detail_no = #{detailNo}
-          and delete_flg = '0'
     </update>
 
     <!-- 移動登録削除後、未完了の移動依頼を移動依頼に戻す -->
@@ -295,12 +294,10 @@
             update_pg_id = #{updatePgId},
             version = version + 1
         where o.transfer_request_no = #{requestNo}
-          and o.delete_flg = '0'
           and exists (
               select 1
               from bss_transfer_order_detail d
               where d.transfer_request_no = o.transfer_request_no
-                and d.delete_flg = '0'
                 and coalesce(d.moved_qty, 0) &lt; coalesce(d.used_qty, 0)
           )
     </update>
@@ -374,8 +371,7 @@
             d.moved_qty as movedQty,
             d.pallet_no as palletNo
         from bss_transfer_order_detail d
-        where d.delete_flg = '0'
-          and d.transfer_request_no = #{requestNo}
+        where d.transfer_request_no = #{requestNo}
           and d.detail_no = #{detailNo}
         limit 1
     </select>
@@ -392,7 +388,6 @@
             version = version + 1
         where transfer_request_no = #{requestNo}
           and detail_no = #{detailNo}
-          and delete_flg = '0'
     </update>
 
     <!-- 全明細の移動が完了した移動依頼の状況を移動登録完了にする -->
@@ -405,12 +400,10 @@
             update_pg_id = #{updatePgId},
             version = version + 1
         where o.transfer_request_no = #{requestNo}
-          and o.delete_flg = '0'
           and not exists (
               select 1
               from bss_transfer_order_detail d
               where d.transfer_request_no = o.transfer_request_no
-                and d.delete_flg = '0'
                 and coalesce(d.moved_qty, 0) &lt; coalesce(d.used_qty, 0)
           )
     </update>

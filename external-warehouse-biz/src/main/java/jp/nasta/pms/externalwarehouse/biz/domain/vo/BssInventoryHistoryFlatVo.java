@@ -18,6 +18,11 @@ public class BssInventoryHistoryFlatVo {
 
     private String place;
 
+    /**
+     * 注文タイプ（辞書の表示名）
+     */
+    private String orderType;
+
     private String status;
 
     private String warehouse;

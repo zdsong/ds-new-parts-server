@@ -75,6 +75,16 @@ public class BssInventoryDetailEntity extends BaseEntity {
     private String status;
 
     /**
+     * 入庫日時
+     */
+    private String inDatetime;
+
+    /**
+     * 入庫担当者
+     */
+    private String inOperator;
+
+    /**
      * 最後在庫状況
      */
     private String lastStatus;
@@ -83,11 +93,6 @@ public class BssInventoryDetailEntity extends BaseEntity {
      * 備考
      */
     private String remarks;
-
-    /**
-     * 削除フラグ
-     */
-    private String deleteFlg;
 
     /**
      * Version

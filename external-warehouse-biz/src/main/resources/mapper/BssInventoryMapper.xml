@@ -41,9 +41,10 @@
             qty,
             allocation_qty,
             status,
+            in_datetime,
+            in_operator,
             last_status,
             remarks,
-            delete_flg,
             <include refid="auditColumns"/>
         )
         values
@@ -59,9 +60,10 @@
             #{qty},
             #{allocationQty,jdbcType=NUMERIC},
             #{status},
+            #{inDatetime,jdbcType=VARCHAR},
+            #{inOperator,jdbcType=VARCHAR},
             #{lastStatus},
             #{remarks,jdbcType=VARCHAR},
-            #{deleteFlg},
             <include refid="auditValues"/>
         )
     </insert>
@@ -74,12 +76,12 @@
             wh_cd,
             zone_cd,
             loc_cd,
+            order_type,
             item_code,
             item_name,
             uom,
             pallet_no,
             status,
-            storage_type,
             storage_qty,
             used_qty,
             lost_damaged_qty,
@@ -99,12 +101,12 @@
             #{whCd},
             #{zoneCd},
             #{locCd},
+            #{orderType,jdbcType=VARCHAR},
             #{itemCode},
             #{itemName},
             #{uom,jdbcType=VARCHAR},
             #{palletNo},
             #{status},
-            #{storageType,jdbcType=VARCHAR},
             #{storageQty},
             #{usedQty,jdbcType=NUMERIC},
             #{lostDamagedQty,jdbcType=NUMERIC},
@@ -168,11 +170,9 @@
             status,
             last_status as lastStatus,
             remarks,
-            delete_flg as deleteFlg,
             version
         from bss_inventory_detail
         where id = #{id}
-          and delete_flg = '0'
         limit 1
     </select>
 
@@ -193,11 +193,9 @@
             status,
             last_status as lastStatus,
             remarks,
-            delete_flg as deleteFlg,
             version
         from bss_inventory_detail
         where pallet_no = #{palletNo}
-          and delete_flg = '0'
           and status = #{status}
         order by item_code, id
     </select>
@@ -214,7 +212,6 @@
             version = version + 1
         where id = #{id}
           and version = #{version,jdbcType=INTEGER}
-          and delete_flg = '0'
     </update>
 
     <!-- 移動先の在庫明細の倉庫・ロケ番を更新し、引当数量を 0 にする -->
@@ -230,7 +227,6 @@
             update_pg_id = #{updatePgId},
             version = version + 1
         where id = #{id}
-          and delete_flg = '0'
     </update>
 
     <!-- 移動元の在庫数量と引当数量を移動数だけ減らす -->
@@ -244,7 +240,6 @@
             update_pg_id = #{updatePgId},
             version = version + 1
         where id = #{id}
-          and delete_flg = '0'
     </update>
 
     <!-- パレットと品目で在庫明細を取得する（出庫） -->
@@ -264,12 +259,10 @@
             status,
             last_status as lastStatus,
             remarks,
-            delete_flg as deleteFlg,
             version
         from bss_inventory_detail
         where pallet_no = #{palletNo}
           and item_code = #{itemCode}
-          and delete_flg = '0'
         order by id
         limit 1
     </select>
@@ -286,7 +279,19 @@
             update_pg_id = #{updatePgId},
             version = version + 1
         where id = #{id}
-          and delete_flg = '0'
+    </update>
+
+    <!-- 庫内移動で、パレットの在庫ロケを移動先へ変える -->
+    <update id="updateLocationByPallet">
+        update bss_inventory_detail
+        set
+            loc_cd = #{locCd},
+            update_time = now(),
+            update_by = #{updateBy},
+            update_pg_id = #{updatePgId},
+            version = version + 1
+        where pallet_no = #{palletNo}
+          and status = #{status}
     </update>
 
     <!-- 数量が 0 になった在庫明細を物理削除する -->
@@ -307,7 +312,6 @@
             update_pg_id = #{updatePgId},
             version = version + 1
         where id = #{id}
-          and delete_flg = '0'
     </update>
 
     <!-- 移動番号に紐づく在庫履歴を物理削除する -->
@@ -324,12 +328,12 @@
             h.wh_cd as whCd,
             h.zone_cd as zoneCd,
             h.loc_cd as locCd,
+            h.order_type as orderType,
             h.item_code as itemCode,
             h.item_name as itemName,
             h.uom as uom,
             h.pallet_no as palletNo,
             h.status as status,
-            h.storage_type as storageType,
             h.storage_qty as storageQty,
             h.used_qty as usedQty,
             h.lost_damaged_qty as lostDamagedQty,
@@ -367,7 +371,6 @@
             update_pg_id = #{updatePgId},
             version = version + 1
         where id = #{id}
-          and delete_flg = '0'
     </update>
 
     <!-- 移動完了取消で移動元の数量・引当数量を戻す -->
@@ -382,7 +385,6 @@
             update_pg_id = #{updatePgId},
             version = version + 1
         where id = #{id}
-          and delete_flg = '0'
     </update>
 
     <!-- 移動完了で登録した移動先在庫を削除する -->
@@ -402,8 +404,7 @@
             from bss_inventory_detail d2
             left join sys_user su
                 on su.user_name = d2.update_by
-            where d2.delete_flg = '0'
-              and d2.wh_cd = d.wh_cd
+            where d2.wh_cd = d.wh_cd
               and d2.loc_cd = d.loc_cd
               and d2.item_code = d.item_code
             order by d2.update_time desc nulls last
@@ -427,7 +428,7 @@
         from bss_inventory_detail d
         left join mast_warehouse mw
             on mw.wh_cd = d.wh_cd
-        where d.delete_flg = '0'
+        where 1 = 1
         <if test="whCd != null and whCd != ''">
             and d.wh_cd = #{whCd}
         </if>
@@ -458,8 +459,7 @@
                 from bss_inventory_detail d2
                 left join sys_user su
                     on su.user_name = d2.update_by
-                where d2.delete_flg = '0'
-                  and d2.item_code = d.item_code
+                where d2.item_code = d.item_code
                 order by d2.update_time desc nulls last
                 limit 1
             ) as updater
@@ -467,8 +467,7 @@
         left join sys_dict_data cl
             on cl.dict_type = 'bss_classification'
            and cl.dict_value = d.classification
-        where d.delete_flg = '0'
-          and d.item_code = #{itemCode}
+        where d.item_code = #{itemCode}
         group by d.item_code
     </select>
 
@@ -495,8 +494,7 @@
         left join sys_dict_data uf
             on uf.dict_type = 'sys_usable_flag'
            and uf.dict_value = pnd.usable_flag
-        where d.delete_flg = '0'
-          and d.item_code = #{itemCode}
+        where d.item_code = #{itemCode}
         order by d.pallet_no
     </select>
 
@@ -508,6 +506,7 @@
             h.pallet_no as palletNo,
             null as storagePeriod,
             concat(coalesce(nullif(mw.wh_nm, ''), h.wh_cd), ' ', h.loc_cd) as place,
+            coalesce(nullif(ot.dict_label, ''), h.order_type) as orderType,
             coalesce(nullif(hs.dict_label, ''), h.status) as status,
             coalesce(nullif(mw.wh_nm, ''), h.wh_cd) as warehouse,
             h.storage_qty as quantity,
@@ -522,6 +521,9 @@
         from bss_inventory_history h
         left join mast_warehouse mw
             on mw.wh_cd = h.wh_cd
+        left join sys_dict_data ot
+            on ot.dict_type = 'bss_inv_order_type'
+           and ot.dict_value = h.order_type
         left join sys_dict_data hs
             on hs.dict_type = 'bss_inventory_hist_status'
            and hs.dict_value = h.status
@@ -544,8 +546,7 @@
             on mw.wh_cd = d.wh_cd
         left join sys_user su
             on su.user_name = d.update_by
-        where d.delete_flg = '0'
-          and d.wh_cd = #{whCd}
+        where d.wh_cd = #{whCd}
           and d.loc_cd = #{locCd}
         order by d.update_time desc nulls last
         limit 1
@@ -573,8 +574,7 @@
         left join sys_dict_data uf
             on uf.dict_type = 'sys_usable_flag'
            and uf.dict_value = pnd.usable_flag
-        where d.delete_flg = '0'
-          and d.wh_cd = #{whCd}
+        where d.wh_cd = #{whCd}
           and d.loc_cd = #{locCd}
         order by d.pallet_no, d.item_code
     </select>

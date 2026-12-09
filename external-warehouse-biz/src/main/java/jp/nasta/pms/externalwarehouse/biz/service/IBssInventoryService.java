@@ -73,4 +73,12 @@ public interface IBssInventoryService {
      * @return 移動先ロケーション
      */
     MastLocationEntity selectStockByPalletLocation(String palletNo, String locCd);
+
+    /**
+     * 倉庫内移動を確定する（SP701）
+     *
+     * @param palletNo パレット番号
+     * @param locCd    移動先ロケコード
+     */
+    void confirmInternalMove(String palletNo, String locCd);
 }

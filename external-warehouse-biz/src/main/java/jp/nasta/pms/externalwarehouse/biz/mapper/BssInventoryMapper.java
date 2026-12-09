@@ -140,6 +140,22 @@ public interface BssInventoryMapper {
     int deleteInventoryIfEmpty(@Param("id") String id);
 
     /**
+     * 庫内移動でパレットの在庫ロケを更新する
+     *
+     * @param palletNo   パレット番号
+     * @param locCd      移動先ロケコード
+     * @param status     在庫状況
+     * @param updateBy   更新者
+     * @param updatePgId 更新プログラムＩＤ
+     * @return 更新件数
+     */
+    int updateLocationByPallet(@Param("palletNo") String palletNo,
+                               @Param("locCd") String locCd,
+                               @Param("status") String status,
+                               @Param("updateBy") String updateBy,
+                               @Param("updatePgId") String updatePgId);
+
+    /**
      * 移動完了取消で同一パレットの在庫を移動前の状態に戻す
      *
      * @param id         在庫情報詳細ID

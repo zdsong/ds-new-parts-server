@@ -71,6 +71,11 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
     private static final String PG_ID_CREATE = ExternalWarehousePgIdEnum.P401.getCode();
 
     /**
+     * 更新プログラムＩＤ：移動依頼（出庫）詳細
+     */
+    private static final String PG_ID_DETAIL = ExternalWarehousePgIdEnum.P404.getCode();
+
+    /**
      * 登録プログラムＩＤ：移動完了取消（P407）
      */
     private static final String PG_ID_CANCEL = ExternalWarehousePgIdEnum.P407.getCode();
@@ -148,6 +153,9 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
             throw new ServiceException(MessageUtils.message("E0023",
                     MessageUtils.message("label.warehouse")));
         }
+        // 移動先ロケは未入力でも登録できる
+        // 使用数・紛失／破損数・破棄数の合計は保管数を超えない
+        validateDetailQuantities(bo.getSourceWhCd(), bo.getDetails());
 
         String username = SecurityUtils.getLoginUser().getUsername();
         String today = DateUtils.dateTime(new java.util.Date());
@@ -206,25 +214,26 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
             throw new ServiceException(MessageUtils.message("E0029",
                     MessageUtils.message("label.transferRequestNo")));
         }
+        // 移動依頼（TF）以外は更新できない。明細が空のときは削除を案内する
+        BssTransferDetailVo current = requireOpenTransferOrder(bo.getRequestNo());
         if (StringUtils.isEmpty(bo.getDestWhCd())) {
             throw new ServiceException(MessageUtils.message("E0023",
                     MessageUtils.message("label.warehouse")));
         }
         if (CollectionUtils.isEmpty(bo.getDetails())) {
-            throw new ServiceException(MessageUtils.message("E0070"));
+            throw new ServiceException(MessageUtils.message("E0082"));
         }
-
-        BssTransferDetailVo current = bssTransferOrderMapper
-                .selectTransferDetailByRequestNo(bo.getRequestNo());
-        if (current == null) {
-            throw new ServiceException(MessageUtils.message("E0016",
-                    MessageUtils.message("label.transferRequest")));
-        }
+        // 使用数・紛失／破損数・破棄数の合計は保管数を超えない
+        // 更新時の移動元は、登録済みの依頼の倉庫。別倉庫の在庫は追加できない
+        validateDetailQuantities(current.getSourceWhCd(), bo.getDetails());
 
         String username = SecurityUtils.getLoginUser().getUsername();
         bo.setUpdateBy(username);
         bo.setUpdatePgId(PG_ID_CREATE);
-        bssTransferOrderMapper.updateTransferOrder(bo);
+        // ヘッダのバージョンが画面表示時と違う場合は、他ユーザーの更新として扱う
+        if (bo.getVersion() == null || bssTransferOrderMapper.updateTransferOrder(bo) == 0) {
+            throw new ServiceException(MessageUtils.message("E0007"));
+        }
 
         int maxDetailNo = bssTransferOrderMapper.selectMaxDetailNo(bo.getRequestNo());
         List<BssTransferOrderDetailBo> inserts = new ArrayList<>();
@@ -240,20 +249,58 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
                 detail.setCreatePgId(PG_ID_CREATE);
                 inserts.add(detail);
             } else {
-                // 既存明細は移動数を更新する
+                // 既存明細は移動数を更新する。バージョン不一致は他ユーザーの更新
                 detail.setTransferRequestNo(bo.getRequestNo());
                 detail.setUpdateBy(username);
                 detail.setUpdatePgId(PG_ID_CREATE);
-                bssTransferOrderMapper.updateTransferOrderDetail(detail);
+                if (detail.getVersion() == null
+                        || bssTransferOrderMapper.updateTransferOrderDetail(detail) == 0) {
+                    throw new ServiceException(MessageUtils.message("E0007"));
+                }
             }
             keepDetailNos.add(detail.getDetailNo());
         }
         if (!inserts.isEmpty()) {
             bssTransferOrderMapper.insertTransferOrderDetails(inserts);
         }
-        // 画面から削除された明細は論理削除する
+        // 画面から削除された明細は物理削除する
         bssTransferOrderMapper.deleteTransferOrderDetails(
                 bo.getRequestNo(), keepDetailNos, username, PG_ID_CREATE);
+    }
+
+    /**
+     * 移動依頼を削除する。移動依頼（TF）のときだけ、ヘッダと明細を物理削除する
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteTransferOrder(String requestNo) {
+        requireOpenTransferOrder(requestNo);
+        // 明細を先に消し、残ったヘッダを消す
+        bssTransferOrderMapper.deleteTransferOrderDetailsByRequestNo(requestNo);
+        int rows = bssTransferOrderMapper.deleteTransferOrder(requestNo);
+        if (rows == 0) {
+            throw new ServiceException(MessageUtils.message("E0016",
+                    MessageUtils.message("label.transferRequest")));
+        }
+    }
+
+    /**
+     * 移動依頼（TF）のヘッダを取得する。それ以外の状態は更新・削除できない
+     */
+    private BssTransferDetailVo requireOpenTransferOrder(String requestNo) {
+        if (StringUtils.isEmpty(requestNo)) {
+            throw new ServiceException(MessageUtils.message("E0029",
+                    MessageUtils.message("label.transferRequestNo")));
+        }
+        BssTransferDetailVo current = bssTransferOrderMapper.selectTransferDetailByRequestNo(requestNo);
+        if (current == null) {
+            throw new ServiceException(MessageUtils.message("E0016",
+                    MessageUtils.message("label.transferRequest")));
+        }
+        if (!BssTransferStatusEnum.TF.getCode().equals(current.getStatus())) {
+            throw new ServiceException(MessageUtils.message("E0081"));
+        }
+        return current;
     }
 
     /**
@@ -376,8 +423,10 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
                 received.setQty(line.getMoveQty());
                 received.setAllocationQty(BigDecimal.ZERO);
                 received.setStatus(BssInventoryStatusEnum.PA.getCode());
+                // 移動先へ新しく置いた在庫の入庫日時と担当者
+                received.setInDatetime(StringUtils.substring(completedAt, 0, 20));
+                received.setInOperator(StringUtils.substring(username, 0, 20));
                 received.setLastStatus(BssInventoryLastStatusEnum.TF_INED.getCode());
-                received.setDeleteFlg("0");
                 received.setVersion(1);
                 EntityAuditHelper.fillForInsert(received, now, username, PG_ID_RECEIVE);
                 bssInventoryMapper.insertDetail(received);
@@ -425,7 +474,10 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
             history.setUom(planned == null ? null : planned.getUom());
             history.setPalletNo(destPalletNo);
             history.setStatus(BssInventoryHistStatusEnum.TF.getCode());
-            history.setStorageType(planned == null ? null : planned.getStorageType());
+            // 移動依頼の完了は出庫と同じ注文タイプを引き継ぐ
+            history.setOrderType(planned == null || StringUtils.isEmpty(planned.getOrderType())
+                    ? BssInvOrderTypeEnum.TR_OUT.getCode()
+                    : planned.getOrderType());
             history.setStorageQty(line.getMoveQty() == null ? BigDecimal.ZERO : line.getMoveQty());
             history.setUsedQty(line.getMoveQty() == null ? BigDecimal.ZERO : line.getMoveQty());
             history.setLostDamagedQty(BigDecimal.ZERO);
@@ -524,7 +576,6 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
                     restored.setAllocationQty(moveQty);
                     restored.setStatus(BssInventoryStatusEnum.PA.getCode());
                     restored.setLastStatus(BssInventoryLastStatusEnum.TF_OUTED.getCode());
-                    restored.setDeleteFlg("0");
                     restored.setVersion(1);
                     EntityAuditHelper.fillForInsert(restored, now, username, PG_ID_CANCEL);
                     bssInventoryMapper.insertDetail(restored);
@@ -696,7 +747,7 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
     }
 
     /**
-     * 出庫を確定する。移動依頼を移動予定にし、在庫数量を減らして履歴を残す
+     * 出庫を確定する。明細は移動完了にし、ヘッダは一部なら移動予定、全部なら移動完了にする
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -742,18 +793,24 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
 
         Date now = new Date();
         String username = SecurityUtils.getLoginUser().getUsername();
+        // 出庫した明細は移動完了（TF_F）にする
         int updated = bssTransferOrderMapper.markOutboundDetail(
                 requestNo.trim(), detailNo,
-                BssTransferStatusEnum.TF_P.getCode(), BssTransferStatusEnum.TF.getCode(),
+                BssTransferStatusEnum.TF_F.getCode(), BssTransferStatusEnum.TF.getCode(),
                 username, PG_ID_OUTBOUND);
         if (updated == 0) {
             throw new ServiceException(MessageUtils.message("E0007"));
         }
-        // 明細がすべて出庫済みなら、移動依頼自体も移動予定にする
-        bssTransferOrderMapper.markOutboundHeaderIfDone(
+        // 一部だけ出庫済みならヘッダは移動予定、全部出庫済みなら移動完了
+        int headerRows = bssTransferOrderMapper.refreshOutboundHeaderStatus(
                 requestNo.trim(),
-                BssTransferStatusEnum.TF_P.getCode(), BssTransferStatusEnum.TF.getCode(),
+                BssTransferStatusEnum.TF_F.getCode(),
+                BssTransferStatusEnum.TF_P.getCode(),
+                BssTransferStatusEnum.TF.getCode(),
                 username, PG_ID_OUTBOUND);
+        if (headerRows == 0) {
+            throw new ServiceException(MessageUtils.message("E0007"));
+        }
 
         bssInventoryMapper.decreaseInventoryForOutbound(
                 stock.getId(), shipQty, BssInventoryLastStatusEnum.TF_OUTED.getCode(),
@@ -787,6 +844,8 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
         history.setUom(uom);
         history.setPalletNo(line.getPalletNo());
         history.setStatus(BssInventoryHistStatusEnum.TF_P.getCode());
+        // 移動依頼の出庫
+        history.setOrderType(BssInvOrderTypeEnum.TR_OUT.getCode());
         history.setStorageQty(shipQty);
         history.setUsedQty(usedQty);
         history.setLostDamagedQty(lostQty);
@@ -798,6 +857,43 @@ public class BssTransferOrderServiceImpl implements IBssTransferOrderService {
         history.setVersion(1);
         EntityAuditHelper.fillForInsert(history, now, username, PG_ID_OUTBOUND);
         bssInventoryMapper.insertHistory(history);
+    }
+
+    /**
+     * 使用数・紛失／破損数・破棄数の合計が保管数を超えていないか確認する。
+     * 在庫がある明細は、移動元倉庫の在庫だけを許可する。
+     */
+    private void validateDetailQuantities(String sourceWhCd, List<BssTransferOrderDetailBo> details) {
+        if (CollectionUtils.isEmpty(details)) {
+            return;
+        }
+        for (BssTransferOrderDetailBo detail : details) {
+            BigDecimal total = zeroIfNull(detail.getUsedQty())
+                    .add(zeroIfNull(detail.getLostDamagedQty()))
+                    .add(zeroIfNull(detail.getDisposalQty()));
+            // 保管数は在庫明細の数量を使う。在庫が無いときだけ画面の保管数を使う
+            BigDecimal storageQty = null;
+            if (StringUtils.isNotEmpty(detail.getPalletNo()) && StringUtils.isNotEmpty(detail.getItemCode())) {
+                BssInventoryDetailEntity stock = bssInventoryMapper.selectDetailByPalletAndItem(
+                        detail.getPalletNo(), detail.getItemCode());
+                if (stock != null) {
+                    // 追加済みの倉庫と違う在庫は、同じ移動依頼に載せない
+                    if (StringUtils.isNotEmpty(sourceWhCd) && !sourceWhCd.equals(stock.getWhCd())) {
+                        throw new ServiceException(MessageUtils.message("E0083"));
+                    }
+                    storageQty = stock.getQty();
+                }
+            }
+            if (storageQty == null) {
+                storageQty = detail.getStorageQty();
+            }
+            if (storageQty == null) {
+                storageQty = BigDecimal.ZERO;
+            }
+            if (total.compareTo(storageQty) > 0) {
+                throw new ServiceException(MessageUtils.message("E0071"));
+            }
+        }
     }
 
     /**

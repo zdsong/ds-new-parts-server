@@ -102,7 +102,7 @@ public interface BssTransferOrderMapper {
     Integer selectMaxDetailNo(@Param("requestNo") String requestNo);
 
     /**
-     * 画面から削除された明細を論理削除する
+     * 画面から削除された明細を物理削除する
      *
      * @param requestNo 移動依頼番号
      * @param detailNos 残す明細番号
@@ -114,6 +114,22 @@ public interface BssTransferOrderMapper {
                                    @Param("detailNos") List<Integer> detailNos,
                                    @Param("updateBy") String updateBy,
                                    @Param("updatePgId") String updatePgId);
+
+    /**
+     * 移動依頼ヘッダを物理削除する
+     *
+     * @param requestNo 移動依頼番号
+     * @return 削除件数
+     */
+    int deleteTransferOrder(@Param("requestNo") String requestNo);
+
+    /**
+     * 移動依頼の明細を依頼番号単位で物理削除する
+     *
+     * @param requestNo 移動依頼番号
+     * @return 削除件数
+     */
+    int deleteTransferOrderDetailsByRequestNo(@Param("requestNo") String requestNo);
 
     /**
      * 本日の未出庫明細をロケーション昇順で取得する
@@ -128,7 +144,7 @@ public interface BssTransferOrderMapper {
                                                 @Param("detailNo") Integer detailNo);
 
     /**
-     * 出庫した明細を移動予定にし、移動済数量を使用数にする
+     * 出庫した明細を移動完了にし、移動済数量を使用数にする
      *
      * @param requestNo 移動依頼番号
      * @param detailNo 明細番号
@@ -146,18 +162,20 @@ public interface BssTransferOrderMapper {
                            @Param("updatePgId") String updatePgId);
 
     /**
-     * 未出庫の明細が無くなった移動依頼を移動予定にする
+     * 出庫後のヘッダ状況を決める。一部出庫は移動予定、全明細出庫済みは移動完了
      *
      * @param requestNo 移動依頼番号
-     * @param status 更新後の状況
+     * @param doneStatus 全明細出庫済みの状況
+     * @param partialStatus 一部出庫の状況
      * @param openStatus 未出庫の状況
      * @param updateBy 更新者
      * @param updatePgId 更新プログラムＩＤ
      * @return 更新件数
      */
-    int markOutboundHeaderIfDone(@Param("requestNo") String requestNo,
-                                 @Param("status") String status,
-                                 @Param("openStatus") String openStatus,
-                                 @Param("updateBy") String updateBy,
-                                 @Param("updatePgId") String updatePgId);
+    int refreshOutboundHeaderStatus(@Param("requestNo") String requestNo,
+                                    @Param("doneStatus") String doneStatus,
+                                    @Param("partialStatus") String partialStatus,
+                                    @Param("openStatus") String openStatus,
+                                    @Param("updateBy") String updateBy,
+                                    @Param("updatePgId") String updatePgId);
 }

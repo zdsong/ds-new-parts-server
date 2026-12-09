@@ -86,6 +86,11 @@ public class BssTransferOrderBo {
     private String updatePgId;
 
     /**
+     * 排他用バージョン。画面が読み取った値と一致するときだけ更新する
+     */
+    private Integer version;
+
+    /**
      * 移動依頼明細
      */
     private List<BssTransferOrderDetailBo> details;

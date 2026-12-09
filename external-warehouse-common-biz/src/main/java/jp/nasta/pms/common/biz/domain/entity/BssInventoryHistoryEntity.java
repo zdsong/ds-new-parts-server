@@ -40,6 +40,11 @@ public class BssInventoryHistoryEntity extends BaseEntity {
     private String locCd;
 
     /**
+     * 注文タイプ（辞書：bss_inv_order_type）
+     */
+    private String orderType;
+
+    /**
      * 品目コード
      */
     private String itemCode;
@@ -63,11 +68,6 @@ public class BssInventoryHistoryEntity extends BaseEntity {
      * ステータス
      */
     private String status;
-
-    /**
-     * 保管区分
-     */
-    private String storageType;
 
     /**
      * 保管数

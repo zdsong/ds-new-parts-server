@@ -4,6 +4,7 @@ import jp.nasta.pms.common.core.controller.BaseController;
 import jp.nasta.pms.common.core.domain.AjaxResult;
 import jp.nasta.pms.common.utils.MessageUtils;
 import jp.nasta.pms.common.utils.StringUtils;
+import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssGrPalletBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssInventorySearchBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryItemVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryLocationVo;
@@ -11,6 +12,8 @@ import jp.nasta.pms.externalwarehouse.biz.service.IBssInventoryService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -76,6 +79,21 @@ public class InventoryController extends BaseController {
     public AjaxResult scanPalletLocation(@RequestParam("palletNo") String palletNo,
                                          @RequestParam("locCd") String locCd) {
         return success(bssInventoryService.selectStockByPalletLocation(palletNo, locCd));
+    }
+
+    /**
+     * 倉庫内移動を確定する（SP701）
+     *
+     * @param bo パレット番号と移動先ロケ
+     * @return 結果
+     */
+    @PostMapping("/pallet/move")
+    public AjaxResult movePallet(@RequestBody BssGrPalletBo bo) {
+        if (bo == null || StringUtils.isEmpty(bo.getPalletNo()) || StringUtils.isEmpty(bo.getLocCd())) {
+            return error(MessageUtils.message("E0003", MessageUtils.message("label.locationCd")));
+        }
+        bssInventoryService.confirmInternalMove(bo.getPalletNo(), bo.getLocCd());
+        return success();
     }
 
     /**

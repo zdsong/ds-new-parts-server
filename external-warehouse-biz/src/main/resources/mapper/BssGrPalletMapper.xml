@@ -340,6 +340,19 @@
           and pallet_status = #{fromStatus}
     </update>
 
+    <!-- 庫内移動でパレットのロケだけを変える。入庫日は残す -->
+    <update id="updateLocation" parameterType="jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity">
+        update bss_gr_pallet
+        set
+            loc_cd = #{locCd},
+            zone_cd = #{zoneCd,jdbcType=VARCHAR},
+            update_time = #{updateTime},
+            update_by = #{updateBy},
+            update_pg_id = #{updatePgId},
+            version = version + 1
+        where pallet_no = #{palletNo}
+    </update>
+
     <!-- 入庫したロケと入庫日をパレットへ反映する -->
     <update id="updateInboundPlace" parameterType="jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity">
         update bss_gr_pallet

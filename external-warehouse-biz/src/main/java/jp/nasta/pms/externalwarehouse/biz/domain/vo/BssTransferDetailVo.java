@@ -66,6 +66,11 @@ public class BssTransferDetailVo {
     private String memo;
 
     /**
+     * 排他用バージョン
+     */
+    private Integer version;
+
+    /**
      * 明細
      */
     private List<BssTransferDetailLineVo> details;

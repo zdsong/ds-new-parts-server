@@ -54,4 +54,9 @@ public class BssTransferDetailLineVo implements Serializable {
      * パレット番号
      */
     private String palletNo;
+
+    /**
+     * 排他用バージョン
+     */
+    private Integer version;
 }

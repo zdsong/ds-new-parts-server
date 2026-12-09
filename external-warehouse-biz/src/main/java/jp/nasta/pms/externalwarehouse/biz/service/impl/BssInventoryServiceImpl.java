@@ -1,16 +1,17 @@
 package jp.nasta.pms.externalwarehouse.biz.service.impl;
 
+import jp.nasta.pms.common.biz.domain.entity.BssGrPalletDetailEntity;
+import jp.nasta.pms.common.biz.domain.entity.BssGrPalletEntity;
 import jp.nasta.pms.common.biz.domain.entity.BssInventoryDetailEntity;
 import jp.nasta.pms.common.biz.domain.entity.BssInventoryHistoryEntity;
-import jp.nasta.pms.common.biz.domain.entity.BssGrPalletDetailEntity;
 import jp.nasta.pms.common.biz.domain.entity.MastItemEntity;
 import jp.nasta.pms.common.biz.domain.entity.MastLocationEntity;
+import jp.nasta.pms.common.biz.enums.BssInvOrderTypeEnum;
 import jp.nasta.pms.common.biz.enums.BssInventoryHistStatusEnum;
 import jp.nasta.pms.common.biz.enums.BssInventoryLastStatusEnum;
 import jp.nasta.pms.common.biz.enums.BssInventoryStatusEnum;
 import jp.nasta.pms.common.biz.enums.ExternalWarehousePgIdEnum;
 import jp.nasta.pms.common.biz.utils.EntityAuditHelper;
-import jp.nasta.pms.common.core.enums.DelFlgEnum;
 import jp.nasta.pms.common.exception.ServiceException;
 import jp.nasta.pms.common.utils.DateUtils;
 import jp.nasta.pms.common.utils.MessageUtils;
@@ -20,11 +21,13 @@ import jp.nasta.pms.common.utils.uuid.IdUtils;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssInventoryInboundLineBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssInventorySearchBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.*;
+import jp.nasta.pms.externalwarehouse.biz.mapper.BssGrPalletMapper;
 import jp.nasta.pms.externalwarehouse.biz.mapper.BssInventoryMapper;
 import jp.nasta.pms.externalwarehouse.biz.service.IBssInventoryService;
 import jp.nasta.pms.externalwarehouse.biz.service.IMastLocationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
@@ -48,6 +51,11 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
      * 登録プログラムＩＤ：パレット情報詳細
      */
     private static final String PG_ID = ExternalWarehousePgIdEnum.SP305.getCode();
+
+    /**
+     * 登録プログラムＩＤ：倉庫内移動
+     */
+    private static final String PG_ID_INTERNAL_MOVE = ExternalWarehousePgIdEnum.SP701.getCode();
 
     /**
      * 初期バージョン
@@ -96,6 +104,9 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
 
     @Autowired
     private BssInventoryMapper bssInventoryMapper;
+
+    @Autowired
+    private BssGrPalletMapper bssGrPalletMapper;
 
     @Autowired
     private IMastLocationService mastLocationService;
@@ -170,8 +181,6 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
         inboundLine.setItemName(StringUtils.substring(itemName, 0, ITEM_NAME_MAX));
         inboundLine.setUom(StringUtils.substring(StringUtils.trimToNull(masterUom), 0, UOM_MAX));
         inboundLine.setQty(line.getStorageQty());
-        // パレット明細に保管区分は無い。在庫側の保管区分は空にする
-        inboundLine.setStorageType(null);
         inboundLine.setRemarks(StringUtils.substring(firstNonBlank(line.getRemarks(), pallet.getMemo1()), 0, REMARKS_MAX));
         return inboundLine;
     }
@@ -192,9 +201,11 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
         detail.setQty(line.getQty());
         detail.setAllocationQty(BigDecimal.ZERO);
         detail.setStatus(BssInventoryStatusEnum.PA.getCode());
+        // 入庫日時と入庫担当者は、在庫明細に残す
+        detail.setInDatetime(StringUtils.substring(resolveIoDatetime(pallet.getInboundDate(), now), 0, IO_DATETIME_MAX));
+        detail.setInOperator(operator);
         detail.setLastStatus(BssInventoryLastStatusEnum.PO_INED.getCode());
         detail.setRemarks(line.getRemarks());
-        detail.setDeleteFlg(DelFlgEnum.OFF.getCode());
         detail.setVersion(INITIAL_VERSION);
         EntityAuditHelper.fillForInsert(detail, now, operator, pgId);
         bssInventoryMapper.insertDetail(detail);
@@ -215,7 +226,8 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
         history.setUom(line.getUom());
         history.setPalletNo(pallet.getPalletNo());
         history.setStatus(BssInventoryHistStatusEnum.IN.getCode());
-        history.setStorageType(line.getStorageType());
+        // パレット入庫の注文タイプ
+        history.setOrderType(BssInvOrderTypeEnum.GR_PET.getCode());
         history.setStorageQty(line.getQty());
         history.setUsedQty(BigDecimal.ZERO);
         history.setLostDamagedQty(BigDecimal.ZERO);
@@ -351,6 +363,100 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
     }
 
     /**
+     * 倉庫内移動を確定する。在庫とパレットのロケを移動先へ変え、在庫履歴を残す
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void confirmInternalMove(String palletNo, String locCd) {
+        MastLocationEntity location = selectStockByPalletLocation(palletNo, locCd);
+        String trimmedPalletNo = StringUtils.trim(palletNo);
+        List<BssInventoryDetailEntity> rows = bssInventoryMapper.selectPaDetailsByPalletNo(
+                trimmedPalletNo, BssInventoryStatusEnum.PA.getCode());
+        if (CollectionUtils.isEmpty(rows)) {
+            throw new ServiceException(MessageUtils.message("E0016",
+                    MessageUtils.message("label.inventoryInfo")));
+        }
+
+        Date now = new Date();
+        String username = SecurityUtils.getLoginUser().getUsername();
+        String operator = StringUtils.substring(username, 0, OPERATOR_MAX);
+        String ioOperator = StringUtils.substring(username, 0, IO_OPERATOR_MAX);
+        String ioDatetime = DateUtils.parseDateToStr(DateUtils.YYYY_MM_DD_HH_MM_SS, now);
+        String zoneCd = StringUtils.trimToNull(location.getZoneCd());
+        if (zoneCd == null) {
+            zoneCd = StringUtils.trimToNull(bssInventoryMapper.selectZoneCd(location.getWhCd(), location.getLocCd()));
+        }
+        String historyZone = zoneCd == null ? StringUtils.EMPTY : zoneCd;
+
+        // 在庫中の明細を、読み取ったロケへまとめて移す
+        int updated = bssInventoryMapper.updateLocationByPallet(
+                trimmedPalletNo, location.getLocCd(), BssInventoryStatusEnum.PA.getCode(),
+                operator, PG_ID_INTERNAL_MOVE);
+        if (updated == 0) {
+            throw new ServiceException(MessageUtils.message("E0007"));
+        }
+
+        // パレット側のロケも同じ場所にする。入庫日は変えない
+        BssGrPalletEntity pallet = new BssGrPalletEntity();
+        pallet.setPalletNo(trimmedPalletNo);
+        pallet.setLocCd(location.getLocCd());
+        pallet.setZoneCd(zoneCd);
+        pallet.setUpdateTime(now);
+        pallet.setUpdateBy(operator);
+        pallet.setUpdatePgId(PG_ID_INTERNAL_MOVE);
+        bssGrPalletMapper.updateLocation(pallet);
+
+        Map<String, MastItemEntity> itemMap = loadItemsByCodes(rows);
+        for (BssInventoryDetailEntity row : rows) {
+            insertInternalMoveHistory(row, location, historyZone, itemMap, ioDatetime, ioOperator, now, operator);
+        }
+    }
+
+    /**
+     * 庫内移動の在庫履歴を登録する
+     */
+    private void insertInternalMoveHistory(BssInventoryDetailEntity row, MastLocationEntity location, String zoneCd,
+                                           Map<String, MastItemEntity> itemMap, String ioDatetime, String ioOperator,
+                                           Date now, String operator) {
+        MastItemEntity item = itemMap.get(row.getItemCode());
+        String itemName = firstNonBlank(row.getItemName(), item == null ? null : item.getItemName(), row.getItemCode());
+        String uom = item == null ? null : item.getPrztic();
+        BssInventoryHistoryEntity history = new BssInventoryHistoryEntity();
+        history.setId(IdUtils.nextIdStr());
+        history.setWhCd(StringUtils.defaultString(row.getWhCd()));
+        history.setZoneCd(zoneCd);
+        history.setLocCd(location.getLocCd());
+        history.setOrderType(BssInvOrderTypeEnum.SK_MOVE.getCode());
+        history.setItemCode(row.getItemCode());
+        history.setItemName(StringUtils.substring(itemName, 0, ITEM_NAME_MAX));
+        history.setUom(StringUtils.substring(StringUtils.trimToNull(uom), 0, UOM_MAX));
+        history.setPalletNo(row.getPalletNo());
+        history.setStatus(BssInventoryHistStatusEnum.TF.getCode());
+        history.setStorageQty(row.getQty() == null ? BigDecimal.ZERO : row.getQty());
+        history.setUsedQty(BigDecimal.ZERO);
+        history.setLostDamagedQty(BigDecimal.ZERO);
+        history.setTransferDatetime(ioDatetime);
+        history.setIoDatetime(ioDatetime);
+        history.setIoOperator(ioOperator);
+        history.setVersion(INITIAL_VERSION);
+        EntityAuditHelper.fillForInsert(history, now, operator, PG_ID_INTERNAL_MOVE);
+        bssInventoryMapper.insertHistory(history);
+    }
+
+    /**
+     * 品目マスタを在庫明細の品目コードで引けるようにする
+     */
+    private Map<String, MastItemEntity> loadItemsByCodes(List<BssInventoryDetailEntity> rows) {
+        List<BssGrPalletDetailEntity> details = new ArrayList<>();
+        for (BssInventoryDetailEntity row : rows) {
+            BssGrPalletDetailEntity detail = new BssGrPalletDetailEntity();
+            detail.setItemCode(row.getItemCode());
+            details.add(detail);
+        }
+        return loadItems(details);
+    }
+
+    /**
      * ロケ番の在庫詳細を取得する
      */
     @Override
@@ -388,6 +494,7 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
             });
             BssInventoryHistoryRowVo line = new BssInventoryHistoryRowVo();
             line.setId(row.getId());
+            line.setOrderType(row.getOrderType());
             line.setStatus(row.getStatus());
             line.setWarehouse(row.getWarehouse());
             line.setQuantity(row.getQuantity());

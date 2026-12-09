@@ -120,6 +120,18 @@ public class TransferOrderController extends BaseController {
     }
 
     /**
+     * 移動依頼を削除する。移動依頼（TF）のときだけ削除できる
+     *
+     * @param bo 移動依頼番号
+     * @return 削除結果
+     */
+    @PostMapping("/request/delete")
+    public AjaxResult deleteRequest(@RequestBody BssTransferOrderBo bo) {
+        bssTransferOrderService.deleteTransferOrder(bo.getRequestNo());
+        return success();
+    }
+
+    /**
      * 移動情報詳細を取得する
      *
      * @param transferNo 移動番号

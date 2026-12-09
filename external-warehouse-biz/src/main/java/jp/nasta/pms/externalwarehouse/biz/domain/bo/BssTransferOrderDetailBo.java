@@ -94,4 +94,9 @@ public class BssTransferOrderDetailBo {
      * 更新プログラムＩＤ
      */
     private String updatePgId;
+
+    /**
+     * 排他用バージョン。画面が読み取った値と一致するときだけ更新する
+     */
+    private Integer version;
 }

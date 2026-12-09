@@ -18,6 +18,11 @@ public class BssInventoryHistoryRowVo implements Serializable {
     private String id;
 
     /**
+     * 注文タイプ
+     */
+    private String orderType;
+
+    /**
      * ステータス
      */
     private String status;

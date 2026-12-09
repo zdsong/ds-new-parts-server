@@ -59,6 +59,13 @@ public interface IBssTransferOrderService {
     void updateTransferOrder(BssTransferOrderBo bo);
 
     /**
+     * 移動依頼を削除する。移動依頼（TF）のときだけ、ヘッダと明細を物理削除する
+     *
+     * @param requestNo 移動依頼番号
+     */
+    void deleteTransferOrder(String requestNo);
+
+    /**
      * 移動情報詳細を取得する
      *
      * @param transferNo 移動番号
