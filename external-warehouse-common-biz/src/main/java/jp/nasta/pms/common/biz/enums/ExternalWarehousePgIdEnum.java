@@ -1,7 +1,7 @@
 package jp.nasta.pms.common.biz.enums;
 
 /**
- * 農家 プログラムＩＤ
+ * プログラムＩＤ
  */
 public enum ExternalWarehousePgIdEnum {
 

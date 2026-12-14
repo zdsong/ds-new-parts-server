@@ -92,7 +92,7 @@ public class BssUserCertificationServiceImpl implements IBssUserCertificationSer
         BssUserCertificationEntity bssUserCertificationEntityDelete = new BssUserCertificationEntity();
         bssUserCertificationEntityDelete.setUpdatePgId(params.getPgId());
         bssUserCertificationEntityDelete.setUserName(params.getUserId());
-        bssUserCertificationBaseService.deleteLogicByFarmId(bssUserCertificationEntityDelete);
+        bssUserCertificationBaseService.deleteLogicByUserName(bssUserCertificationEntityDelete);
 
         BssUserCertificationEntity bssUserCertificationEntity = new BssUserCertificationEntity();
         bssUserCertificationEntity.setId(IdUtils.nextIdStr());
@@ -144,7 +144,7 @@ public class BssUserCertificationServiceImpl implements IBssUserCertificationSer
     }
 
     /**
-     * 農家IDによる認証記録を廃止
+     * ユーザーIDによる認証記録を廃止
      *
      * @param bssUserCertification
      * @return

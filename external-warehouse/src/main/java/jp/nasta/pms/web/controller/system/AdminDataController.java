@@ -2,8 +2,6 @@ package jp.nasta.pms.web.controller.system;
 
 import jp.nasta.pms.common.annotation.Anonymous;
 import jp.nasta.pms.common.core.domain.AjaxResult;
-import jp.nasta.pms.externalwarehouse.sys.mapper.AdminDataMapper;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -15,33 +13,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class AdminDataController
 {
-    @Autowired
-    private AdminDataMapper adminDataMapper;
-
-    /**
-     * カテゴリ一覧を取得する
-     *
-     * @return カテゴリ一覧
-     */
-    @Anonymous
-    @GetMapping("/api/system/category/list")
-    public AjaxResult categoryList()
-    {
-        return AjaxResult.success(adminDataMapper.selectCategoryList());
-    }
-
-    /**
-     * 農家メッセージ一覧を取得する
-     *
-     * @return メッセージ一覧
-     */
-    @Anonymous
-    @GetMapping("/api/system/message/list")
-    public AjaxResult messageList()
-    {
-        return AjaxResult.success(adminDataMapper.selectMessageList());
-    }
-
     /**
      * システムバージョン情報を取得する
      *

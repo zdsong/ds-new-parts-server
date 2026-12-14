@@ -44,7 +44,7 @@ public class BssUserCertificationEntity extends BaseEntity {
     private String userName;
 
     /**
-     * 種類 0:CRM 1:農家
+     * タイプ
      */
     private String type;
 

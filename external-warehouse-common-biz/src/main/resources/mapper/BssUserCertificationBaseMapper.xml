@@ -280,7 +280,7 @@
     </delete>
 
     <!--廃止-->
-    <update id="deleteLogicByFarmId" parameterType="BssUserCertificationEntity">
+    <update id="deleteLogicByUserName" parameterType="BssUserCertificationEntity">
         update
             bss_user_certification
         set

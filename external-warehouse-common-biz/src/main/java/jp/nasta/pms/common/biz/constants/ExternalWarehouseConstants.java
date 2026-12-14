@@ -1,7 +1,7 @@
 package jp.nasta.pms.common.biz.constants;
 
 /**
- * 農家支援 & CRM システム 共通定数情報
+ * 外部倉庫管理システム（仮称）共通定数情報
  */
 public class ExternalWarehouseConstants {
 

@@ -53,12 +53,12 @@ public interface IBssUserCertificationBaseService {
     public int deleteById(String id);
 
     /**
-     * 農家IDによる認証記録を廃止
+     * ユーザー名による認証記録を廃止
      *
      * @param bssUserCertification
      * @return
      */
-    int deleteLogicByFarmId(BssUserCertificationEntity bssUserCertification);
+    int deleteLogicByUserName(BssUserCertificationEntity bssUserCertification);
 
     /**
      * IDによる認証記録を廃止

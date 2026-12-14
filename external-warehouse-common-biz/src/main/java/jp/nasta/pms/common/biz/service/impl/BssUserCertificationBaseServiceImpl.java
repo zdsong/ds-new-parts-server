@@ -102,14 +102,14 @@ public class BssUserCertificationBaseServiceImpl implements IBssUserCertificatio
     }
 
     /**
-     * 農家IDによる認証記録を廃止
+     * ユーザー名による認証記録を廃止
      *
      * @param bssUserCertification
      * @return
      */
     @Override
-    public int deleteLogicByFarmId(BssUserCertificationEntity bssUserCertification){
-        return bssUserCertificationBaseMapper.deleteLogicByFarmId(bssUserCertification);
+    public int deleteLogicByUserName(BssUserCertificationEntity bssUserCertification){
+        return bssUserCertificationBaseMapper.deleteLogicByUserName(bssUserCertification);
     }
 
     /**
@@ -120,6 +120,6 @@ public class BssUserCertificationBaseServiceImpl implements IBssUserCertificatio
      */
     @Override
     public int deleteLogicById(BssUserCertificationEntity bssUserCertification){
-        return bssUserCertificationBaseMapper.deleteLogicByFarmId(bssUserCertification);
+        return bssUserCertificationBaseMapper.deleteLogicById(bssUserCertification);
     }
 }

@@ -36,7 +36,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 農家 認証
+ * 認証
  * 
  * @author nextosd
  */
