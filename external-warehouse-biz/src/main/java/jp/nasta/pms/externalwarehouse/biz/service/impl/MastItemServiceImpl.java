@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.bytedeco.javacpp.BytePointer;
 import org.bytedeco.javacpp.Loader;
+import org.bytedeco.leptonica.BOX;
 import org.bytedeco.leptonica.PIX;
 import org.bytedeco.tesseract.TessBaseAPI;
 import org.slf4j.Logger;
@@ -43,9 +44,18 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import static org.bytedeco.leptonica.global.leptonica.boxCreate;
+import static org.bytedeco.leptonica.global.leptonica.boxDestroy;
+import static org.bytedeco.leptonica.global.leptonica.pixClipRectangle;
 import static org.bytedeco.leptonica.global.leptonica.pixDestroy;
+import static org.bytedeco.leptonica.global.leptonica.pixGetHeight;
+import static org.bytedeco.leptonica.global.leptonica.pixGetWidth;
 import static org.bytedeco.leptonica.global.leptonica.pixReadMem;
+import static org.bytedeco.leptonica.global.leptonica.pixRotate90;
+import static org.bytedeco.leptonica.global.leptonica.pixScale;
 
 /**
  * 品目マスタ Service業務処理
@@ -64,6 +74,13 @@ public class MastItemServiceImpl implements IMastItemService {
 
     /** 納品書読み取りは同時に1件。辞書は初回だけメモリへ載せる */
     private final Object deliveryNoteLock = new Object();
+
+    /** 品名・品番欄の括弧内。例: （MB3002P-706-00） */
+    private static final Pattern PRODUCT_CODE_IN_PARENS = Pattern.compile("[（(]\\s*([^）)]+?)\\s*[）)]");
+
+    /** 括弧が無い納品書向け。MB1AMN のように数字が1桁の品目コードも含む */
+    private static final Pattern PRODUCT_CODE_PLAIN = Pattern.compile(
+            "(?<![A-Za-z0-9])[A-Za-z]{1,6}\\s*(?:[0-9]{2,6}\\s*[A-Za-z]{0,6}|[0-9]\\s*[A-Za-z]{1,6})(?:\\s*-\\s*[A-Za-z]{1,2})?(?:\\s*-\\s*[0-9]{1,4})+");
 
     private TessBaseAPI deliveryNoteReader;
 
@@ -287,7 +304,7 @@ public class MastItemServiceImpl implements IMastItemService {
      * 枠で切り出した画像を読み、折返しも同じ1行につなぐ。
      */
     @Override
-    public String readDeliveryNote(byte[] image) {
+    public String readDeliveryNote(byte[] image, boolean multiRow) {
         if (image == null || image.length == 0) {
             throw new ServiceException("画像がありません");
         }
@@ -295,26 +312,170 @@ public class MastItemServiceImpl implements IMastItemService {
             TessBaseAPI reader = deliveryNoteReader();
             BytePointer data = new BytePointer(image);
             PIX pix = null;
-            BytePointer text = null;
             try {
                 pix = pixReadMem(data, image.length);
                 if (pix == null || pix.isNull()) {
                     throw new ServiceException("画像を読み取れませんでした");
                 }
-                reader.SetImage(pix);
-                text = reader.GetUTF8Text();
-                String raw = text == null || text.isNull() ? "" : text.getString();
-                return joinDeliveryNoteRow(raw);
+                reader.SetPageSegMode(6);
+                return multiRow ? readMultiRow(reader, pix) : readDeliveryNotePix(reader, pix, false);
             } finally {
-                if (text != null && !text.isNull()) {
-                    text.deallocate();
-                }
                 if (pix != null && !pix.isNull()) {
                     pixDestroy(pix);
                 }
                 data.deallocate();
                 reader.Clear();
             }
+        }
+    }
+
+    /**
+     * 画面では横に見えても、カメラの生データが縦のことがある。
+     * そのまま読んで品目コードが無いときだけ、左右と上下を回して読み直す。
+     */
+    private String readMultiRow(TessBaseAPI reader, PIX pix) {
+        String found = readUpright(reader, pix);
+        if (!found.isEmpty()) {
+            return found;
+        }
+        for (int turn : new int[] {1, -1}) {
+            PIX rotated = pixRotate90(pix, turn);
+            if (rotated == null || rotated.isNull()) {
+                continue;
+            }
+            try {
+                found = preferMoreCodes(found, readUpright(reader, rotated));
+            } finally {
+                pixDestroy(rotated);
+            }
+        }
+        if (!found.isEmpty()) {
+            return found;
+        }
+        PIX turned = pixRotate90(pix, 1);
+        if (turned == null || turned.isNull()) {
+            return found;
+        }
+        PIX upsideDown = null;
+        try {
+            upsideDown = pixRotate90(turned, 1);
+            if (upsideDown == null || upsideDown.isNull()) {
+                return found;
+            }
+            return readUpright(reader, upsideDown);
+        } finally {
+            if (upsideDown != null && !upsideDown.isNull()) {
+                pixDestroy(upsideDown);
+            }
+            pixDestroy(turned);
+        }
+    }
+
+    /** ページ、表、品目コードの列を読み、件数が多い方を返す */
+    private String readUpright(TessBaseAPI reader, PIX pix) {
+        String found = readDeliveryNotePix(reader, pix, true);
+        found = preferMoreCodes(found, readClip(reader, clipTableBand(pix)));
+        found = preferMoreCodes(found, readCodeColumn(reader, pix));
+        return found;
+    }
+
+    private String preferMoreCodes(String current, String next) {
+        return countProductCodes(next) > countProductCodes(current) ? next : current;
+    }
+
+    private String readClip(TessBaseAPI reader, PIX clip) {
+        if (clip == null || clip.isNull()) {
+            return "";
+        }
+        try {
+            return readDeliveryNotePix(reader, clip, true);
+        } finally {
+            pixDestroy(clip);
+        }
+    }
+
+    /** 品目コードが並ぶ列を拡大して読む */
+    private String readCodeColumn(TessBaseAPI reader, PIX pix) {
+        PIX clip = clipCodeColumn(pix);
+        if (clip == null || clip.isNull()) {
+            return "";
+        }
+        PIX scaled = pixScale(clip, 2, 2);
+        try {
+            if (scaled == null || scaled.isNull()) {
+                return readDeliveryNotePix(reader, clip, true);
+            }
+            return readDeliveryNotePix(reader, scaled, true);
+        } finally {
+            if (scaled != null && !scaled.isNull()) {
+                pixDestroy(scaled);
+            }
+            pixDestroy(clip);
+        }
+    }
+
+    /** 納品書の表が入りやすい、横長の中央付近を切り出す */
+    private PIX clipTableBand(PIX pix) {
+        int width = pixGetWidth(pix);
+        int height = pixGetHeight(pix);
+        if (width < 40 || height < 40) {
+            return null;
+        }
+        int x = width * 2 / 100;
+        int y = height * 26 / 100;
+        int bandWidth = width * 96 / 100;
+        int bandHeight = height * 36 / 100;
+        BOX box = boxCreate(x, y, bandWidth, bandHeight);
+        try {
+            return pixClipRectangle(pix, box, (BOX) null);
+        } finally {
+            boxDestroy(box);
+        }
+    }
+
+    /** 表の品目コード列。左寄り中央 */
+    private PIX clipCodeColumn(PIX pix) {
+        int width = pixGetWidth(pix);
+        int height = pixGetHeight(pix);
+        if (width < 40 || height < 40) {
+            return null;
+        }
+        int x = width * 22 / 100;
+        int y = height * 40 / 100;
+        int columnWidth = width * 24 / 100;
+        int columnHeight = height * 26 / 100;
+        BOX box = boxCreate(x, y, columnWidth, columnHeight);
+        try {
+            return pixClipRectangle(pix, box, (BOX) null);
+        } finally {
+            boxDestroy(box);
+        }
+    }
+
+    /** 1枚の画像を読む。全体のときは品番、部分のときはその1行 */
+    private String readDeliveryNotePix(TessBaseAPI reader, PIX pix, boolean multiRow) {
+        return readDeliveryNotePix(reader, pix, multiRow, false);
+    }
+
+    private String readDeliveryNotePix(TessBaseAPI reader, PIX pix, boolean multiRow, boolean compactSpaces) {
+        reader.SetImage(pix);
+        BytePointer text = reader.GetUTF8Text();
+        try {
+            String raw = text == null || text.isNull() ? "" : text.getString();
+            if (multiRow) {
+                return extractProductCodes(raw, compactSpaces);
+            }
+            // 1行の枠でも品目コードがあればそれだけ返す。品名が混ざると検索できない
+            String codes = extractProductCodes(raw, false);
+            if (!codes.isEmpty()) {
+                return codes.split("\\R", 2)[0];
+            }
+            return joinDeliveryNoteRow(raw);
+        } finally {
+            if (text != null && !text.isNull()) {
+                text.deallocate();
+            }
+            reader.Clear();
         }
     }
 
@@ -449,6 +610,70 @@ public class MastItemServiceImpl implements IMastItemService {
 
     private boolean isJapanese(int codePoint) {
         return (codePoint >= 0x3040 && codePoint <= 0x30ff) || (codePoint >= 0x3400 && codePoint <= 0x9fff);
+    }
+
+    /**
+     * 表の各行から品番だけを、上から順に返す。
+     * 空行や手書きは品番の形でなければ捨てる。同じ品番が複数行にあれば残す。
+     */
+    private int countProductCodes(String codes) {
+        if (codes == null || codes.isEmpty()) {
+            return 0;
+        }
+        int count = 0;
+        for (String line : codes.split("\\R")) {
+            if (!line.trim().isEmpty()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private String extractProductCodes(String text) {
+        return extractProductCodes(text, false);
+    }
+
+    private String extractProductCodes(String text, boolean compactSpaces) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+        // 品番の横線が「ー」「—」でも、英数字のハイフンとして扱う
+        text = text.replace('—', '-').replace('–', '-').replace('－', '-').replace('ー', '-').replace('−', '-')
+                .replaceAll("(?<=[A-Za-z0-9])一(?=[A-Za-z0-9])", "-")
+                .replaceAll("(?<=[0-9])\\s*/\\s*(?=[0-9])", "-");
+        if (compactSpaces) {
+            text = text.replaceAll("[\\s　]", "");
+        }
+        List<String> codes = new ArrayList<>();
+        Matcher wrapped = PRODUCT_CODE_IN_PARENS.matcher(text);
+        while (wrapped.find()) {
+            String code = normalizeProductCode(wrapped.group(1));
+            if (isProductCode(code)) {
+                codes.add(code);
+            }
+        }
+        if (codes.isEmpty()) {
+            Matcher plain = PRODUCT_CODE_PLAIN.matcher(text);
+            while (plain.find()) {
+                String code = normalizeProductCode(plain.group());
+                if (isProductCode(code)) {
+                    codes.add(code);
+                }
+            }
+        }
+        return String.join("\n", codes);
+    }
+
+    private String normalizeProductCode(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        return raw.replaceAll("[\\s　]", "").toUpperCase();
+    }
+
+    /** MB3002P-706-00 や EX03F-7 のような品番か。横倒しの誤読はここで落とす */
+    private boolean isProductCode(String code) {
+        return code != null && code.matches("[A-Z]{1,6}(?:[0-9]{2,6}[A-Z]{0,6}|[0-9][A-Z]{1,6})(-[A-Z]{1,2})?(-[0-9]{1,4})+");
     }
 
     /**

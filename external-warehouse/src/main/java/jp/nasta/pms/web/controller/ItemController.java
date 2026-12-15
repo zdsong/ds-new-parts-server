@@ -74,13 +74,15 @@ public class ItemController extends BaseController {
     }
 
     /**
-     * 納品書の枠画像を受け取り、その1行を返す。
+     * 納品書の画像を受け取る。mode=all のときは表全体から品番を行ごとに返す。
      */
     @PostMapping("/delivery-note")
-    public AjaxResult readDeliveryNote(@RequestParam("file") MultipartFile file) throws IOException {
+    public AjaxResult readDeliveryNote(@RequestParam("file") MultipartFile file,
+                                        @RequestParam(value = "mode", defaultValue = "part") String mode) throws IOException {
         if (file == null || file.isEmpty()) {
             return AjaxResult.error("画像がありません");
         }
-        return AjaxResult.success((Object) mastItemService.readDeliveryNote(file.getBytes()));
+        boolean multiRow = "all".equalsIgnoreCase(mode);
+        return AjaxResult.success((Object) mastItemService.readDeliveryNote(file.getBytes(), multiRow));
     }
 }

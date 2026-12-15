@@ -39,11 +39,11 @@ public interface IMastItemService {
     List<ImportFileErrorVo> importCsvData(MultipartFile csvFile);
 
     /**
-     * 納品書の枠画像から、その1行を読む。
-     * 辞書はサーバーのメモリに置き、スマホへは送らない。
+     * 納品書の画像を読む。辞書はサーバーのメモリに置き、スマホへは送らない。
      *
-     * @param image 枠で切り出した画像
-     * @return 読み取った1行
+     * @param image 画像
+     * @param multiRow true のとき表全体から品番を行ごとに返す
+     * @return 1行、または品番を改行でつないだ文字列
      */
-    String readDeliveryNote(byte[] image);
+    String readDeliveryNote(byte[] image, boolean multiRow);
 }
