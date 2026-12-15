@@ -56,6 +56,23 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!-- 起動 jar の内側にある認識ライブラリを、起動時に展開しないとクラスが見つからない -->
+                    <requiresUnpack>
+                        <dependency>
+                            <groupId>org.bytedeco</groupId>
+                            <artifactId>javacpp</artifactId>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.bytedeco</groupId>
+                            <artifactId>leptonica</artifactId>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.bytedeco</groupId>
+                            <artifactId>tesseract</artifactId>
+                        </dependency>
+                    </requiresUnpack>
+                </configuration>
                 <executions>
                     <execution>
                         <goals>

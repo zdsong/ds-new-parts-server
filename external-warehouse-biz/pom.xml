@@ -34,6 +34,69 @@
             <scope>provided</scope>
         </dependency>
 
+        <!-- 納品書の読み取り。辞書はサーバーに置く。1.5.9 は古い GLIBC のサーバーでも読める -->
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>tesseract</artifactId>
+            <version>5.3.1-1.5.9</version>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>tesseract</artifactId>
+            <version>5.3.1-1.5.9</version>
+            <classifier>linux-x86_64</classifier>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>tesseract</artifactId>
+            <version>5.3.1-1.5.9</version>
+            <classifier>linux-arm64</classifier>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>tesseract</artifactId>
+            <version>5.3.1-1.5.9</version>
+            <classifier>macosx-x86_64</classifier>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>leptonica</artifactId>
+            <version>1.83.0-1.5.9</version>
+            <classifier>linux-x86_64</classifier>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>leptonica</artifactId>
+            <version>1.83.0-1.5.9</version>
+            <classifier>linux-arm64</classifier>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>leptonica</artifactId>
+            <version>1.83.0-1.5.9</version>
+            <classifier>macosx-x86_64</classifier>
+        </dependency>
+
     </dependencies>
+
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <excludes>
+                    <exclude>tessdata/**</exclude>
+                </excludes>
+            </resource>
+            <!-- 辞書はバイナリなので、フィルタで壊さない -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <includes>
+                    <include>tessdata/**</include>
+                </includes>
+            </resource>
+        </resources>
+    </build>
 
 </project>

@@ -37,4 +37,13 @@ public interface IMastItemService {
      * @return エラー情報のリスト
      */
     List<ImportFileErrorVo> importCsvData(MultipartFile csvFile);
+
+    /**
+     * 納品書の枠画像から、その1行を読む。
+     * 辞書はサーバーのメモリに置き、スマホへは送らない。
+     *
+     * @param image 枠で切り出した画像
+     * @return 読み取った1行
+     */
+    String readDeliveryNote(byte[] image);
 }

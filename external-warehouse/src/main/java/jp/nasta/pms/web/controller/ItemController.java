@@ -17,6 +17,7 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -70,5 +71,16 @@ public class ItemController extends BaseController {
 
         // I0003=取込に成功しました。
         return AjaxResult.success(MessageUtils.message("I0003"));
+    }
+
+    /**
+     * 納品書の枠画像を受け取り、その1行を返す。
+     */
+    @PostMapping("/delivery-note")
+    public AjaxResult readDeliveryNote(@RequestParam("file") MultipartFile file) throws IOException {
+        if (file == null || file.isEmpty()) {
+            return AjaxResult.error("画像がありません");
+        }
+        return AjaxResult.success((Object) mastItemService.readDeliveryNote(file.getBytes()));
     }
 }
