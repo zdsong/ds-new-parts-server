@@ -371,7 +371,7 @@ public class MastItemServiceImpl implements IMastItemService {
         }
     }
 
-    /** ページ、表、品目コードの列を読み、件数が多い方を返す */
+    /** ページ、表、品目コードの列を読み、欠けた先頭行を残して多い方を返す */
     private String readUpright(TessBaseAPI reader, PIX pix) {
         String found = readDeliveryNotePix(reader, pix, true);
         found = preferMoreCodes(found, readClip(reader, clipTableBand(pix)));
@@ -379,8 +379,40 @@ public class MastItemServiceImpl implements IMastItemService {
         return found;
     }
 
+    /**
+     * 表や列の切り出しは、上の行が枠の外に出て先頭が欠ける。
+     * 切り出しの先頭が元の結果の途中なら、その手前の行を戻してから多い方を採用する。
+     */
     private String preferMoreCodes(String current, String next) {
-        return countProductCodes(next) > countProductCodes(current) ? next : current;
+        List<String> base = codeLines(current);
+        List<String> extra = codeLines(next);
+        if (extra.isEmpty()) {
+            return String.join("\n", base);
+        }
+        if (base.isEmpty()) {
+            return String.join("\n", extra);
+        }
+        int align = base.indexOf(extra.get(0));
+        if (align > 0) {
+            List<String> merged = new ArrayList<>(base.subList(0, align));
+            merged.addAll(extra);
+            return String.join("\n", merged);
+        }
+        return extra.size() > base.size() ? String.join("\n", extra) : String.join("\n", base);
+    }
+
+    private List<String> codeLines(String codes) {
+        List<String> lines = new ArrayList<>();
+        if (codes == null || codes.isEmpty()) {
+            return lines;
+        }
+        for (String line : codes.split("\\R")) {
+            String trimmed = line.trim();
+            if (!trimmed.isEmpty()) {
+                lines.add(trimmed);
+            }
+        }
+        return lines;
     }
 
     private String readClip(TessBaseAPI reader, PIX clip) {
@@ -422,9 +454,10 @@ public class MastItemServiceImpl implements IMastItemService {
             return null;
         }
         int x = width * 2 / 100;
-        int y = height * 26 / 100;
+        // 先頭行が上にある納品書でも切らない
+        int y = height * 18 / 100;
         int bandWidth = width * 96 / 100;
-        int bandHeight = height * 36 / 100;
+        int bandHeight = height * 44 / 100;
         BOX box = boxCreate(x, y, bandWidth, bandHeight);
         try {
             return pixClipRectangle(pix, box, (BOX) null);
@@ -441,9 +474,10 @@ public class MastItemServiceImpl implements IMastItemService {
             return null;
         }
         int x = width * 22 / 100;
-        int y = height * 40 / 100;
+        // 列の上端が先頭行を切っていた
+        int y = height * 28 / 100;
         int columnWidth = width * 24 / 100;
-        int columnHeight = height * 26 / 100;
+        int columnHeight = height * 38 / 100;
         BOX box = boxCreate(x, y, columnWidth, columnHeight);
         try {
             return pixClipRectangle(pix, box, (BOX) null);
@@ -616,19 +650,6 @@ public class MastItemServiceImpl implements IMastItemService {
      * 表の各行から品番だけを、上から順に返す。
      * 空行や手書きは品番の形でなければ捨てる。同じ品番が複数行にあれば残す。
      */
-    private int countProductCodes(String codes) {
-        if (codes == null || codes.isEmpty()) {
-            return 0;
-        }
-        int count = 0;
-        for (String line : codes.split("\\R")) {
-            if (!line.trim().isEmpty()) {
-                count++;
-            }
-        }
-        return count;
-    }
-
     private String extractProductCodes(String text) {
         return extractProductCodes(text, false);
     }
