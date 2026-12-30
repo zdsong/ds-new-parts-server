@@ -75,10 +75,7 @@ public class MastItemServiceImpl implements IMastItemService {
     /** 納品書読み取りは同時に1件。辞書は初回だけメモリへ載せる */
     private final Object deliveryNoteLock = new Object();
 
-    /** 品名・品番欄の括弧内。例: （MB3002P-706-00） */
-    private static final Pattern PRODUCT_CODE_IN_PARENS = Pattern.compile("[（(]\\s*([^）)]+?)\\s*[）)]");
-
-    /** 括弧が無い納品書向け。MB1AMN のように数字が1桁の品目コードも含む */
+    /** 括弧の中でもそのまま取る。MB1AMN のように数字が1桁の品目コードも含む */
     private static final Pattern PRODUCT_CODE_PLAIN = Pattern.compile(
             "(?<![A-Za-z0-9])[A-Za-z]{1,6}\\s*(?:[0-9]{2,6}\\s*[A-Za-z]{0,6}|[0-9]\\s*[A-Za-z]{1,6})(?:\\s*-\\s*[A-Za-z]{1,2})?(?:\\s*-\\s*[0-9]{1,4})+");
 
@@ -318,7 +315,7 @@ public class MastItemServiceImpl implements IMastItemService {
                     throw new ServiceException("画像を読み取れませんでした");
                 }
                 reader.SetPageSegMode(6);
-                return multiRow ? readMultiRow(reader, pix) : readDeliveryNotePix(reader, pix, false);
+                return multiRow ? readMultiRow(reader, pix) : readDeliveryNotePix(reader, pix, false, false, true);
             } finally {
                 if (pix != null && !pix.isNull()) {
                     pixDestroy(pix);
@@ -392,13 +389,70 @@ public class MastItemServiceImpl implements IMastItemService {
         if (base.isEmpty()) {
             return String.join("\n", extra);
         }
-        int align = base.indexOf(extra.get(0));
+        int align = indexOfCode(base, codeKey(extra.get(0)));
+        List<String> head = new ArrayList<>();
+        List<String> primary;
+        List<String> secondary;
         if (align > 0) {
-            List<String> merged = new ArrayList<>(base.subList(0, align));
-            merged.addAll(extra);
-            return String.join("\n", merged);
+            head.addAll(base.subList(0, align));
+            primary = extra;
+            secondary = base.subList(align, base.size());
+        } else if (extra.size() > base.size()) {
+            primary = extra;
+            secondary = base;
+        } else {
+            primary = base;
+            secondary = extra;
         }
-        return extra.size() > base.size() ? String.join("\n", extra) : String.join("\n", base);
+        // 同じ品目コードは、品目名が付いている行を残す
+        int from = 0;
+        for (String line : primary) {
+            String key = codeKey(line);
+            String chosen = line;
+            for (int i = from; i < secondary.size(); i++) {
+                if (codeKey(secondary.get(i)).equals(key)) {
+                    chosen = richerLine(line, secondary.get(i));
+                    from = i + 1;
+                    break;
+                }
+            }
+            head.add(chosen);
+        }
+        return String.join("\n", head);
+    }
+
+    /** 行の先頭側にある品目コード。名前付きの行でも同じコードとして扱う */
+    private String codeKey(String line) {
+        if (line == null || line.isEmpty()) {
+            return "";
+        }
+        Matcher matcher = PRODUCT_CODE_PLAIN.matcher(line);
+        if (matcher.find()) {
+            String code = normalizeProductCode(matcher.group());
+            if (isProductCode(code)) {
+                return code;
+            }
+        }
+        return line.trim();
+    }
+
+    private int indexOfCode(List<String> lines, String code) {
+        for (int i = 0; i < lines.size(); i++) {
+            if (codeKey(lines.get(i)).equals(code)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** 同じ品目コードなら、品目名が付いている方を返す */
+    private String richerLine(String left, String right) {
+        boolean leftNamed = left.indexOf(' ') >= 0;
+        boolean rightNamed = right.indexOf(' ') >= 0;
+        if (leftNamed == rightNamed) {
+            return right.length() > left.length() ? right : left;
+        }
+        return rightNamed ? right : left;
     }
 
     private List<String> codeLines(String codes) {
@@ -435,9 +489,10 @@ public class MastItemServiceImpl implements IMastItemService {
         PIX scaled = pixScale(clip, 2, 2);
         try {
             if (scaled == null || scaled.isNull()) {
-                return readDeliveryNotePix(reader, clip, true);
+                return readDeliveryNotePix(reader, clip, true, false, true);
             }
-            return readDeliveryNotePix(reader, scaled, true);
+            // 品目名はこの列の中で、品目コードの下の行にある
+            return readDeliveryNotePix(reader, scaled, true, false, true);
         } finally {
             if (scaled != null && !scaled.isNull()) {
                 pixDestroy(scaled);
@@ -486,21 +541,21 @@ public class MastItemServiceImpl implements IMastItemService {
         }
     }
 
-    /** 1枚の画像を読む。全体のときは品番、部分のときはその1行 */
+    /** 1枚の画像を読む。全体のページは品番、品目コードの列と部分の枠は下の品目名も付ける */
     private String readDeliveryNotePix(TessBaseAPI reader, PIX pix, boolean multiRow) {
-        return readDeliveryNotePix(reader, pix, multiRow, false);
+        return readDeliveryNotePix(reader, pix, multiRow, false, false);
     }
 
-    private String readDeliveryNotePix(TessBaseAPI reader, PIX pix, boolean multiRow, boolean compactSpaces) {
+    private String readDeliveryNotePix(TessBaseAPI reader, PIX pix, boolean multiRow, boolean compactSpaces, boolean nameBelow) {
         reader.SetImage(pix);
         BytePointer text = reader.GetUTF8Text();
         try {
             String raw = text == null || text.isNull() ? "" : text.getString();
             if (multiRow) {
-                return extractProductCodes(raw, compactSpaces);
+                return extractProductCodes(raw, compactSpaces, nameBelow);
             }
-            // 1行の枠でも品目コードがあればそれだけ返す。品名が混ざると検索できない
-            String codes = extractProductCodes(raw, false);
+            // 枠の1行は品目コードと、その下の品目名を返す。追加時はコードだけ使う
+            String codes = extractProductCodes(raw, false, true);
             if (!codes.isEmpty()) {
                 return codes.split("\\R", 2)[0];
             }
@@ -523,6 +578,7 @@ public class MastItemServiceImpl implements IMastItemService {
             Path dataDir = root.resolve("tessdata");
             Files.createDirectories(dataDir);
             copyTessdata("tessdata/eng.traineddata", dataDir.resolve("eng.traineddata"));
+            // 日本語は速い辞書 tessdata_fast。品番の英数字も速い英語辞書
             copyTessdata("tessdata/jpn.traineddata", dataDir.resolve("jpn.traineddata"));
             loadOcrNativeLibraries();
             TessBaseAPI api = new TessBaseAPI();
@@ -647,49 +703,137 @@ public class MastItemServiceImpl implements IMastItemService {
     }
 
     /**
-     * 表の各行から品番だけを、上から順に返す。
-     * 空行や手書きは品番の形でなければ捨てる。同じ品番が複数行にあれば残す。
+     * 表の各行から品目コードを上から返す。コードの下にある品目名も同じ行に付ける。
+     * 同じ品番が複数行にあれば残す。
      */
-    private String extractProductCodes(String text) {
-        return extractProductCodes(text, false);
-    }
-
-    private String extractProductCodes(String text, boolean compactSpaces) {
+    private String extractProductCodes(String text, boolean compactSpaces, boolean nameBelow) {
         if (text == null || text.isEmpty()) {
             return "";
         }
         // 品番の横線が「ー」「—」でも、英数字のハイフンとして扱う
         text = text.replace('—', '-').replace('–', '-').replace('－', '-').replace('ー', '-').replace('−', '-')
-                .replaceAll("(?<=[A-Za-z0-9])一(?=[A-Za-z0-9])", "-")
+                .replaceAll("(?<=[A-Za-z0-9])\\s*一\\s*(?=[A-Za-z0-9])", "-")
                 .replaceAll("(?<=[0-9])\\s*/\\s*(?=[0-9])", "-");
         if (compactSpaces) {
             text = text.replaceAll("[\\s　]", "");
         }
+        String[] lines = text.split("\\R");
+        List<String> rows = new ArrayList<>();
+        for (int i = 0; i < lines.length; i++) {
+            List<String> codes = codesOnLine(lines[i]);
+            if (codes.isEmpty()) {
+                continue;
+            }
+            String name = cleanItemName(textOutsideCodes(lines[i]));
+            // 列の中では、品目名は品目コードのすぐ下の行。ページ全体の次の行は別の列なので付けない
+            if (nameBelow && name.isEmpty() && i + 1 < lines.length && codesOnLine(lines[i + 1]).isEmpty()) {
+                String below = cleanItemName(lines[i + 1]);
+                if (!below.isEmpty()) {
+                    name = below;
+                    i++;
+                }
+            }
+            for (String code : codes) {
+                rows.add(name.isEmpty() ? code : code + " " + name);
+            }
+        }
+        return String.join("\n", rows);
+    }
+
+    /** 1行の中の品目コード。括弧の中でもそのまま取る */
+    private List<String> codesOnLine(String line) {
         List<String> codes = new ArrayList<>();
-        Matcher wrapped = PRODUCT_CODE_IN_PARENS.matcher(text);
-        while (wrapped.find()) {
-            String code = normalizeProductCode(wrapped.group(1));
+        if (line == null || line.isEmpty()) {
+            return codes;
+        }
+        collectCodes(line, codes);
+        if (!codes.isEmpty()) {
+            return codes;
+        }
+        // 品目コードの 0 が O に読まれると、下の品目名がどの行にも付かない
+        String fixed = line.replaceAll("(?<=[A-Za-z])[Oo](?=[0-9])", "0")
+                .replaceAll("(?<=[0-9])[Oo](?=[0-9])", "0");
+        if (!fixed.equals(line)) {
+            collectCodes(fixed, codes);
+        }
+        return codes;
+    }
+
+    private void collectCodes(String line, List<String> codes) {
+        Matcher matcher = PRODUCT_CODE_PLAIN.matcher(line);
+        while (matcher.find()) {
+            String code = normalizeProductCode(matcher.group());
             if (isProductCode(code)) {
                 codes.add(code);
             }
         }
-        if (codes.isEmpty()) {
-            Matcher plain = PRODUCT_CODE_PLAIN.matcher(text);
-            while (plain.find()) {
-                String code = normalizeProductCode(plain.group());
-                if (isProductCode(code)) {
-                    codes.add(code);
-                }
+    }
+
+    /** 品目コードとその周りの括弧を除いた残り */
+    private String textOutsideCodes(String line) {
+        Matcher matcher = PRODUCT_CODE_PLAIN.matcher(line);
+        StringBuilder kept = new StringBuilder();
+        int cursor = 0;
+        while (matcher.find()) {
+            String code = normalizeProductCode(matcher.group());
+            if (!isProductCode(code)) {
+                continue;
             }
+            int start = matcher.start();
+            int end = matcher.end();
+            while (start > cursor && isParen(line.charAt(start - 1))) {
+                start--;
+            }
+            while (end < line.length() && isParen(line.charAt(end))) {
+                end++;
+            }
+            kept.append(line, cursor, start);
+            cursor = end;
         }
-        return String.join("\n", codes);
+        kept.append(line.substring(cursor));
+        return kept.toString();
+    }
+
+    private boolean isParen(char value) {
+        return value == '(' || value == ')' || value == '（' || value == '）';
+    }
+
+    /** 品目名らしい日本語だけ残す。数量や単価の数字は落とす */
+    private String cleanItemName(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return "";
+        }
+        StringBuilder kept = new StringBuilder();
+        raw.codePoints().forEach(codePoint -> {
+            if (isJapanese(codePoint) || (codePoint >= '0' && codePoint <= '9')) {
+                kept.appendCodePoint(codePoint);
+            }
+        });
+        String name = kept.toString().replaceAll("[0-9]{3,}", "");
+        if (name.matches(".*年.*月.*") || name.matches("(品目|品名|品番|コード|数量|単価|金額|備考)+")) {
+            return "";
+        }
+        int japanese = 0;
+        for (int index = 0; index < name.length(); ) {
+            int codePoint = name.codePointAt(index);
+            if (isJapanese(codePoint)) {
+                japanese++;
+            }
+            index += Character.charCount(codePoint);
+        }
+        if (japanese < 2 || name.length() > 40) {
+            return "";
+        }
+        return name;
     }
 
     private String normalizeProductCode(String raw) {
         if (raw == null) {
             return "";
         }
-        return raw.replaceAll("[\\s　]", "").toUpperCase();
+        String code = raw.replaceAll("[\\s　]", "").toUpperCase();
+        // 品目コードの 0 が O に読まれると、下の品目名が別の行に残る
+        return code.replaceAll("(?<=[A-Z])O(?=[0-9])", "0").replaceAll("(?<=[0-9])O(?=[0-9])", "0");
     }
 
     /** MB3002P-706-00 や EX03F-7 のような品番か。横倒しの誤読はここで落とす */
