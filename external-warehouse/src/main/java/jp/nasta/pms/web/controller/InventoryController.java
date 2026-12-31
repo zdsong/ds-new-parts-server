@@ -6,12 +6,10 @@ import jp.nasta.pms.common.utils.MessageUtils;
 import jp.nasta.pms.common.utils.StringUtils;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssGrPalletBo;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssInventorySearchBo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryItemVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryLocationVo;
 import jp.nasta.pms.externalwarehouse.biz.service.IBssInventoryService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -37,24 +35,6 @@ public class InventoryController extends BaseController {
     @GetMapping("/list")
     public AjaxResult list(BssInventorySearchBo searchBo) {
         return success(bssInventoryService.selectStockList(searchBo));
-    }
-
-    /**
-     * 品目の在庫詳細を取得する
-     *
-     * @param itemCode 品目コード
-     * @return 在庫詳細
-     */
-    @GetMapping("/item/{itemCode}")
-    public AjaxResult item(@PathVariable("itemCode") String itemCode) {
-        if (StringUtils.isEmpty(itemCode)) {
-            return error(MessageUtils.message("E0003", "品目コード"));
-        }
-        BssInventoryItemVo detail = bssInventoryService.selectItemDetail(itemCode);
-        if (detail == null) {
-            return error(MessageUtils.message("E0016", "在庫情報"));
-        }
-        return success(detail);
     }
 
     /**

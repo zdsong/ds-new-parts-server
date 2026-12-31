@@ -3,7 +3,6 @@ package jp.nasta.pms.externalwarehouse.biz.service;
 import jp.nasta.pms.common.biz.domain.entity.BssInventoryDetailEntity;
 import jp.nasta.pms.common.biz.domain.entity.MastLocationEntity;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssInventorySearchBo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryItemVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryListVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryLocationVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssGrPalletVo;
@@ -39,14 +38,6 @@ public interface IBssInventoryService {
      * @return 在庫一覧
      */
     List<BssInventoryListVo> selectStockList(BssInventorySearchBo searchBo);
-
-    /**
-     * 品目の在庫詳細を取得する
-     *
-     * @param itemCode 品目コード
-     * @return 在庫詳細。無い場合は null
-     */
-    BssInventoryItemVo selectItemDetail(String itemCode);
 
     /**
      * ロケ番の在庫詳細を取得する

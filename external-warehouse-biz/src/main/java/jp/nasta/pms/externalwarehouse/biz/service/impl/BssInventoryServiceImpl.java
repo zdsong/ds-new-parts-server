@@ -305,25 +305,6 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
     }
 
     /**
-     * 品目の在庫詳細を取得する
-     */
-    @Override
-    public BssInventoryItemVo selectItemDetail(String itemCode) {
-        String code = StringUtils.trimToNull(itemCode);
-        if (code == null) {
-            return null;
-        }
-        BssInventoryItemVo header = bssInventoryMapper.selectItemHeader(code);
-        if (header == null) {
-            return null;
-        }
-        List<BssInventoryPalletVo> pallets = bssInventoryMapper.selectPalletsByItemCode(code);
-        header.setPallets(pallets == null ? List.of() : pallets);
-        header.setHistories(groupHistories(bssInventoryMapper.selectHistoryByItemCode(code)));
-        return header;
-    }
-
-    /**
      * 在庫中のパレットを返す。在庫情報詳細に無い番号はエラーにする
      */
     @Override
@@ -578,43 +559,6 @@ public class BssInventoryServiceImpl implements IBssInventoryService {
         }
         header.setPallets(groupLocationPallets(bssInventoryMapper.selectLocationLines(warehouseCode, locationCode)));
         return header;
-    }
-
-    /**
-     * 移動履歴をパレット番号ごとにまとめる
-     */
-    private List<BssInventoryHistoryGroupVo> groupHistories(List<BssInventoryHistoryFlatVo> rows) {
-        if (CollectionUtils.isEmpty(rows)) {
-            return List.of();
-        }
-        Map<String, BssInventoryHistoryGroupVo> groups = new LinkedHashMap<>();
-        for (BssInventoryHistoryFlatVo row : rows) {
-            String key = StringUtils.defaultString(row.getPalletNo());
-            BssInventoryHistoryGroupVo group = groups.computeIfAbsent(key, ignored -> {
-                BssInventoryHistoryGroupVo created = new BssInventoryHistoryGroupVo();
-                created.setPalletNo(row.getPalletNo());
-                created.setStoragePeriod(row.getStoragePeriod());
-                created.setPlace(row.getPlace());
-                created.setRows(new ArrayList<>());
-                return created;
-            });
-            BssInventoryHistoryRowVo line = new BssInventoryHistoryRowVo();
-            line.setId(row.getId());
-            line.setOrderType(row.getOrderType());
-            line.setStatus(row.getStatus());
-            line.setWarehouse(row.getWarehouse());
-            line.setQuantity(row.getQuantity());
-            line.setUsedQty(row.getUsedQty());
-            line.setLostQty(row.getLostQty());
-            line.setMoveAt(row.getMoveAt());
-            line.setRequestNo(row.getRequestNo());
-            line.setRequestAt(row.getRequestAt());
-            line.setRequester(row.getRequester());
-            line.setUpdatedAt(row.getUpdatedAt());
-            line.setUpdater(row.getUpdater());
-            group.getRows().add(line);
-        }
-        return new ArrayList<>(groups.values());
     }
 
     /**

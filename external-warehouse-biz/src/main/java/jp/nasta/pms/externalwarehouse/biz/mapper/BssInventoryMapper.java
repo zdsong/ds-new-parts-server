@@ -4,12 +4,9 @@ import jp.nasta.pms.common.biz.domain.entity.BssInventoryDetailEntity;
 import jp.nasta.pms.common.biz.domain.entity.BssInventoryHistoryEntity;
 import jp.nasta.pms.common.biz.domain.entity.MastItemEntity;
 import jp.nasta.pms.externalwarehouse.biz.domain.bo.BssInventorySearchBo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryHistoryFlatVo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryItemVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryListVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryLocationFlatVo;
 import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryLocationVo;
-import jp.nasta.pms.externalwarehouse.biz.domain.vo.BssInventoryPalletVo;
 import org.apache.ibatis.annotations.Param;
 
 import java.math.BigDecimal;
@@ -268,30 +265,6 @@ public interface BssInventoryMapper {
      * @return 在庫一覧
      */
     List<BssInventoryListVo> selectStockList(BssInventorySearchBo searchBo);
-
-    /**
-     * 品目の在庫ヘッダを取得する
-     *
-     * @param itemCode 品目コード
-     * @return 在庫ヘッダ。無い場合は null
-     */
-    BssInventoryItemVo selectItemHeader(@Param("itemCode") String itemCode);
-
-    /**
-     * 品目のパレット一覧を取得する
-     *
-     * @param itemCode 品目コード
-     * @return パレット一覧
-     */
-    List<BssInventoryPalletVo> selectPalletsByItemCode(@Param("itemCode") String itemCode);
-
-    /**
-     * 品目の移動履歴を取得する
-     *
-     * @param itemCode 品目コード
-     * @return 移動履歴
-     */
-    List<BssInventoryHistoryFlatVo> selectHistoryByItemCode(@Param("itemCode") String itemCode);
 
     /**
      * ロケ番の在庫ヘッダを取得する
